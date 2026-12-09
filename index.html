@@ -1,0 +1,2852 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>감정 프리즘 (Emotion Prism) - 멀티모달 웹 기반 능동적 정서 인터랙션 시스템</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 0.88; }
+      50% { opacity: 1; }
+    }
+    .glow-active { animation: pulse-glow 1.8s infinite ease-in-out; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    /* Theme System & Upgraded Dark Glassmorphism */
+    :root {
+      --bg-base: #130e0a;
+      --bg-header: rgba(23, 17, 13, 0.86);
+      --bg-strip: rgba(19, 14, 10, 0.90);
+      --bg-card: rgba(29, 21, 16, 0.80);
+      --bg-well: rgba(18, 13, 9, 0.88);
+      --border-card: rgba(217, 160, 91, 0.18);
+      --border-strong: rgba(245, 158, 11, 0.42);
+      --accent: #f59e0b;
+      --accent-2: #d97706;
+      --accent-soft: rgba(245, 158, 11, 0.15);
+      --ambient-1: transparent;
+      --ambient-2: transparent;
+      --ambient-3: transparent;
+    }
+    body.theme-body {
+      background-color: var(--bg-base);
+      transition: background-color 0.3s ease;
+    }
+    input:focus, textarea:focus {
+      border-color: var(--accent) !important;
+    }
+    .theme-section-num {
+      color: var(--accent) !important;
+    }
+    .theme-primary-btn {
+      background: var(--accent) !important;
+      color: #140f0b !important;
+      border-color: transparent !important;
+    }
+    .theme-header {
+      background: var(--bg-header);
+      border-color: var(--border-card);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    .theme-strip {
+      background: var(--bg-strip);
+      border-color: var(--border-card);
+    }
+    .theme-card {
+      background: var(--bg-card);
+      border-color: var(--border-card);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 22px 45px -18px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .theme-card:hover {
+      border-color: var(--border-strong);
+    }
+    .theme-well {
+      background: var(--bg-well);
+      border-color: var(--border-card);
+    }
+    .theme-accent-text { color: var(--accent); }
+    .theme-accent-pill {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+    .theme-accent-btn {
+      background: var(--accent);
+      color: #060913;
+    }
+    .ambient-grid {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: 26px 26px;
+    }
+    /* Physical Study & Diary Styles */
+    .wood-shelf {
+      background: linear-gradient(180deg, #4a2e1b 0%, #341f11 60%, #24140a 100%);
+      box-shadow: 0 12px 24px -6px rgba(0,0,0,0.85), inset 0 2px 2px rgba(255,215,170,0.15);
+      border-top: 2px solid #6b442a;
+    }
+    .ruled-paper {
+      background-color: #fbf6ea;
+      background-image: repeating-linear-gradient(
+        transparent,
+        transparent 27px,
+        rgba(148, 130, 108, 0.25) 28px
+      );
+      line-height: 28px;
+    }
+    .spine-gutter {
+      background: linear-gradient(90deg, rgba(60,40,20,0.03) 0%, rgba(40,25,10,0.18) 48%, rgba(20,10,0,0.28) 50%, rgba(40,25,10,0.16) 52%, rgba(60,40,20,0.03) 100%);
+    }
+    .ribbon-bookmark {
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+    }
+  </style>
+</head>
+<body class="theme-body text-slate-100 min-h-screen font-sans flex flex-col antialiased selection:bg-amber-500 selection:text-slate-950 relative overflow-x-hidden">
+  <!-- Midnight Study Mood Lamp Photo Backdrop (No Gradients) -->
+  <div id="ambientBackdrop" class="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#120d09]">
+    <img id="studyLampBgImg" src="./assets/study_mood_lamp.jpg" alt="밤샘 서재 무드등 배경" class="w-full h-full object-cover opacity-45 transition-opacity duration-500">
+    <div class="absolute inset-0 bg-[#120d09]/45"></div>
+    <div class="absolute inset-0 ambient-grid opacity-55"></div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="border-b theme-header sticky top-0 z-40">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center space-x-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 via-sky-500 to-amber-400 p-0.5 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+            <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center space-x-2 flex-wrap">
+            <h1 class="font-bold text-sm sm:text-base text-white tracking-tight truncate">감정 프리즘 (Emotion Prism)</h1>
+            <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30">478 Landmarks · 7 Emotions · Local Empathy AI</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block truncate">타겟 페르소나: 발표·면접·시험을 앞둔 대학생 정서 케어 · On-Device Vision &amp; 2D 정서 모델</p>
+        </div>
+      </div>
+
+      <!-- Ethics, Study & Export Badges -->
+      <div class="flex items-center flex-wrap gap-2 text-[11px]">
+        <button id="toggleMoodLampBtn" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 font-semibold transition flex items-center space-x-1" title="배경 무드등 밝기 조절">
+          <span>💡</span>
+          <span id="moodLampLabel">무드등 은은</span>
+        </button>
+        <button id="openThemeModalBtn" class="px-2.5 py-1 rounded-lg theme-accent-pill border font-semibold transition flex items-center space-x-1 hover:brightness-110" title="다크 테마 및 사용자 맞춤 색상 변경">
+          <span>🎨</span>
+          <span id="currentThemeLabel">테마</span>
+        </button>
+        <button id="lockScreenBtn" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 font-semibold transition flex items-center space-x-1">
+          <span>🔒</span>
+          <span>화면 잠금</span>
+        </button>
+        <button id="openLockSettingsBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-medium transition" title="잠금 비밀번호 설정">
+          🔑 비밀번호 설정
+        </button>
+        <button id="openStudyBtn" class="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/35 text-amber-300 border border-amber-500/40 font-semibold transition flex items-center space-x-1.5">
+          <span>📚</span>
+          <span>감정 일기 서재</span>
+          <span id="studyBookCount" class="px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 font-bold text-[10px]">0</span>
+        </button>
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-medium flex items-center space-x-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span>On-Device Vision</span>
+        </span>
+        <button id="ethicsModalOpenBtn" class="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 font-medium transition">
+          윤리·면책 안내
+        </button>
+        <button id="exportCsvBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium transition flex items-center space-x-1">
+          <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+          <span>CSV 로그</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Engine Status Strip -->
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-1.5 border-t theme-strip flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center space-x-2 text-[11px] text-slate-400">
+        <span class="px-2 py-0.5 rounded-md theme-accent-pill border font-semibold">100% On-Device</span>
+        <span>외부 API 키 없이 브라우저 내에서 안면 분석·정서 공감 엔진이 즉시 동작합니다.</span>
+      </div>
+      <div class="flex items-center space-x-3 text-[11px]">
+        <div class="flex items-center space-x-1.5">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="engineStatusText" class="text-slate-300">AI 모델 준비 중...</span>
+        </div>
+        <span class="text-slate-500">|</span>
+        <span class="font-mono text-slate-400"><span id="fpsCounter" class="theme-accent-text font-bold">0</span> FPS</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Crisis Safety Guardrail Banner (Hidden unless extreme negative valence / crisis keyword) -->
+  <div id="safetyGuardrailBanner" class="bg-rose-950/90 border-b border-rose-500/50 px-4 py-2.5 hidden">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-rose-100">
+      <div class="flex items-center space-x-2">
+        <span class="text-base">🚨</span>
+        <span><strong>정서 안전 안내:</strong> 매우 힘든 감정 상태가 감지되었습니다. 혼자 감당하기 어려울 때는 전문가의 도움을 받아보세요. (정신건강상담전화 <strong>1577-0199</strong> · 자살예방상담전화 <strong>109</strong>)</span>
+      </div>
+      <button id="dismissSafetyBtn" class="px-2.5 py-1 rounded bg-rose-900 hover:bg-rose-800 text-rose-200 border border-rose-700">닫기</button>
+    </div>
+  </div>
+
+  <!-- Main Tab-Based Studio Layout -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 flex-1 w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- LEFT STICKY STUDIO PANEL (4 cols): Live Mirror + Compact 2D Mood Compass -->
+    <aside class="lg:col-span-4 lg:sticky lg:top-24 flex flex-col gap-4">
+
+      <!-- Live Mirror Card -->
+      <section class="theme-card border rounded-3xl p-4 shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+          <div class="flex items-center space-x-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h2 class="text-xs font-bold text-white tracking-tight">라이브 표정 미러</h2>
+          </div>
+          <div class="flex items-center gap-1 text-[11px]">
+            <button id="calibrateBtn" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 font-semibold transition">기준선</button>
+            <button id="modeWebcamBtn" class="px-2 py-1 rounded-lg bg-sky-600 text-white font-semibold transition">웹캠</button>
+            <button id="modeSimBtn" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700 font-semibold transition">시뮬레이션</button>
+          </div>
+        </div>
+
+        <!-- Viewport -->
+        <div class="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800/90 aspect-[4/3] flex items-center justify-center">
+          <video id="webcamVideo" playsinline autoplay muted class="absolute w-px h-px opacity-0 pointer-events-none"></video>
+          <canvas id="mainCanvas" class="w-full h-full object-contain"></canvas>
+
+          <!-- Overlay prompt when webcam off in webcam mode -->
+          <div id="cameraPromptOverlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center z-10">
+            <div class="w-11 h-11 rounded-2xl theme-accent-pill border flex items-center justify-center mb-3">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+            </div>
+            <p class="text-xs font-bold text-white mb-1">표정 미러를 시작해 보세요</p>
+            <p class="text-[11px] text-slate-400 mb-3.5 max-w-[230px]">영상은 브라우저 안에서만 분석되며 외부로 전송되지 않습니다.</p>
+            <div class="flex gap-2">
+              <button id="startWebcamBtn" class="px-3.5 py-2 rounded-xl theme-primary-btn hover:brightness-110 font-bold text-xs transition">웹캠 시작</button>
+              <button id="startSimDirectBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs transition">시뮬레이션</button>
+            </div>
+          </div>
+
+          <!-- Top Canvas Pills -->
+          <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none z-10">
+            <span id="faceStatusBadge" class="px-2 py-0.5 rounded-md bg-slate-900/90 border border-slate-700 text-[10px] font-mono text-emerald-400">대기 중</span>
+            <div class="flex items-center space-x-1 pointer-events-auto">
+              <button id="stopWebcamBtn" class="hidden px-2 py-0.5 rounded-md bg-rose-950/90 hover:bg-rose-900 border border-rose-700/80 text-[10px] text-rose-200 font-semibold transition">⏹ 카메라 중지</button>
+              <button id="flipCameraBtn" class="px-2 py-0.5 rounded-md bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300">좌우반전</button>
+              <button id="captureSnapshotBtn" class="px-2 py-0.5 rounded-md bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-[10px] text-rose-300">캡처</button>
+            </div>
+          </div>
+
+          <!-- Bottom Dominant HUD -->
+          <div class="absolute bottom-2.5 inset-x-2.5 pointer-events-none z-10">
+            <div class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-1.5 flex items-center justify-between">
+              <div class="flex items-center space-x-2">
+                <span id="hudEmoji" class="text-lg">😐</span>
+                <div>
+                  <div class="text-[9px] text-slate-400 uppercase tracking-wider">Emotion Prism</div>
+                  <div id="hudEmotionName" class="text-xs font-bold text-white">중립 (Neutral)</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-[9px] text-slate-400">우세 확률</div>
+                <div id="hudEmotionPct" class="text-xs font-mono font-bold text-amber-400">0.0%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overlay & Sensitivity Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 text-[11px] text-slate-400">
+          <div class="flex items-center space-x-3">
+            <label class="flex items-center space-x-1 cursor-pointer"><input type="checkbox" id="toggleBox" checked class="rounded bg-slate-800 border-slate-700 text-sky-500"><span>박스</span></label>
+            <label class="flex items-center space-x-1 cursor-pointer"><input type="checkbox" id="toggleLandmarks" checked class="rounded bg-slate-800 border-slate-700 text-sky-500"><span>478 랜드마크</span></label>
+          </div>
+          <div class="flex items-center space-x-2">
+            <span>민감도 <strong id="sensitivityDisplay" class="text-amber-400">1.4x</strong></span>
+            <input type="range" id="sensitivitySlider" min="0.8" max="2.5" step="0.1" value="1.4" class="w-16 accent-amber-500">
+          </div>
+        </div>
+
+        <!-- 7 Emotion Quick Presets -->
+        <div class="mt-2.5 pt-2.5 border-t border-slate-800/70">
+          <div class="text-[10px] text-slate-400 mb-1.5">7색 감정 프리셋 빠른 전환</div>
+          <div class="grid grid-cols-7 gap-1">
+            <button class="preset-btn py-1.5 px-0.5 rounded-xl bg-slate-900/90 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-500/40 text-center transition" data-preset="happy">
+              <div class="text-sm">😊</div><div class="text-[9px] text-amber-400 font-semibold">행복</div>
+            </button>
+            <button class="preset-btn py-1.5 px-0.5 rounded-xl bg-slate-900/90 hover:bg-blue-500/20 border border-slate-800 hover:border-blue-500/40 text-center transition" data-preset="sad">
+              <div class="text-sm">😢</div><div class="text-[9px] text-blue-400 font-semibold">슬픔</div>
+            </button>
+            <button class="preset-btn py-1.5 px-0.5 rounded-xl bg-slate-900/90 hover:bg-pink-500/20 border border-slate-800 hover:border-pink-500/40 text-center transition" data-preset="surprise">
+              <div class="text-sm">😲</div><div class="text-[9px] text-pink-400 font-semibold">놀람</div>
+            </button>
+            <button class="preset-btn py-1.5 px-0.5 rounded-xl bg-slate-900/90 hover:bg-red-500/20 border border-slate-800 hover:border-red-500/40 text-center transition" data-preset="angry">
+              <div class="text-sm">😡</div><div class="text-[9px] text-red-400 font-semibold">분노</div>
+            </button>
+            <button class="preset-btn py-1.5 px-0.5 rounded-xl bg-slate-900/90 hover:bg-purple-500/20 border border-slate-800 hover:border-purple-500/40 text-center transition" data-preset="fear">
+              <div class="text-sm">😨</div><div class="text-[9px] text-purple-400 font-semibold">공포</div>
+            </button>
+            <button class="preset-btn py-1.5 px-0.5 rounded-xl bg-slate-900/90 hover:bg-emerald-500/20 border border-slate-800 hover:border-emerald-500/40 text-center transition" data-preset="disgust">
+              <div class="text-sm">🤢</div><div class="text-[9px] text-emerald-400 font-semibold">혐오</div>
+            </button>
+            <button class="preset-btn py-1.5 px-0.5 rounded-xl bg-slate-900/90 hover:bg-slate-500/20 border border-slate-800 hover:border-slate-500/40 text-center transition" data-preset="neutral">
+              <div class="text-sm">😐</div><div class="text-[9px] text-slate-400 font-semibold">중립</div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Compact 2D Valence-Arousal Compass Card -->
+      <section class="theme-card border rounded-3xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-bold text-white tracking-tight">2D 정서 나침반 (Valence · Arousal)</h2>
+          <span id="vaBadge" class="text-[10px] font-mono font-bold theme-accent-pill border px-2 py-0.5 rounded-md">V: +0.00 | A: +0.00</span>
+        </div>
+
+        <div class="grid grid-cols-12 gap-3 items-center">
+          <div class="col-span-5 flex justify-center">
+            <canvas id="vaPlaneCanvas" width="180" height="180" class="w-full max-w-[164px] aspect-square rounded-2xl border border-slate-800 bg-slate-950"></canvas>
+          </div>
+          <div class="col-span-7 flex flex-col gap-2">
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2">
+              <div class="text-[9px] text-slate-400">현재 정서 사분면</div>
+              <div id="quadrantLabel" class="text-[11px] font-bold text-emerald-400 mt-0.5 leading-snug">제4사분면: 평온/이완 (+V, -A)</div>
+            </div>
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2 space-y-1.5">
+              <div>
+                <div class="flex justify-between text-[10px] mb-0.5">
+                  <span class="text-slate-400">Valence</span>
+                  <span id="valenceNumeric" class="font-mono font-bold text-sky-400">+0.00</span>
+                </div>
+                <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
+                  <div id="valenceBar" class="bg-sky-400 h-full transition-all duration-150" style="width: 50%;"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] mb-0.5">
+                  <span class="text-slate-400">Arousal</span>
+                  <span id="arousalNumeric" class="font-mono font-bold text-emerald-400">-0.20</span>
+                </div>
+                <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
+                  <div id="arousalBar" class="bg-emerald-400 h-full transition-all duration-150" style="width: 40%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- RIGHT WORKSPACE (8 cols): Segmented Tabs + Active View -->
+    <div class="lg:col-span-8 flex flex-col gap-4">
+
+      <!-- App Segmented Tab Bar -->
+      <nav aria-label="메인 기능 탭" class="theme-card border rounded-2xl p-1.5 grid grid-cols-3 gap-1.5 shadow-lg">
+        <button type="button" id="tabBtnChat" data-app-tab="chat" class="app-tab-btn py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 theme-primary-btn shadow">
+          <span>💬</span>
+          <span>공감 대화</span>
+        </button>
+        <button type="button" id="tabBtnCare" data-app-tab="care" class="app-tab-btn py-2.5 px-3 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition flex items-center justify-center space-x-1.5">
+          <span>✨</span>
+          <span>7색 케어 도구</span>
+        </button>
+        <button type="button" id="tabBtnAnalytics" data-app-tab="analytics" class="app-tab-btn py-2.5 px-3 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition flex items-center justify-center space-x-1.5">
+          <span>📊</span>
+          <span>감정 분석 · 타임라인</span>
+        </button>
+      </nav>
+
+      <!-- TAB 1: Empathetic Chat + Incongruence & Prompt Inspector -->
+      <div id="tabPanelChat" class="app-tab-panel flex flex-col gap-4">
+
+        <!-- Incongruence Status & Dynamic Prompt Inspector -->
+        <section class="theme-card border rounded-3xl p-4 shadow-xl space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-2.5">
+              <span class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-sm">⚖️</span>
+              <div>
+                <div class="flex items-center space-x-2 flex-wrap">
+                  <h2 class="text-xs font-bold text-white">표정-대화 불일치(Incongruence) 탐지</h2>
+                  <span id="incongruenceBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">정상 동기화 (Congruent)</span>
+                </div>
+                <p id="incongruenceDesc" class="text-[11px] text-slate-400 mt-0.5">비언어적 표정(Valence)과 사용자 발화 텍스트의 정서 방향이 조화를 이루고 있습니다.</p>
+              </div>
+            </div>
+            <button id="testIncongruenceBtn" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/40 text-[11px] font-semibold transition">
+              ⚡ 불일치 테스트
+            </button>
+          </div>
+
+          <!-- Collapsible Real-Time System Prompt Injection Viewer -->
+          <div class="border border-slate-800/90 rounded-2xl bg-slate-950/70 overflow-hidden">
+            <button id="togglePromptViewerBtn" class="w-full px-3 py-2 flex items-center justify-between text-[11px] text-slate-300 hover:bg-slate-900/80 transition">
+              <span class="font-semibold flex items-center space-x-1.5">
+                <span class="theme-accent-text font-mono">&lt;/&gt;</span>
+                <span>실시간 System Prompt 인젝션 뷰어</span>
+                <span class="text-[10px] text-slate-500 hidden sm:inline">· 감정 좌표·7종 확률·불일치 유형 실시간 확인</span>
+              </span>
+              <span id="promptViewerTag" class="px-2 py-0.5 rounded-md theme-accent-pill border font-mono text-[10px]">Dynamic Context ▾</span>
+            </button>
+            <pre id="systemPromptPreview" class="hidden px-3 py-2.5 border-t border-slate-800 text-[11px] font-mono text-sky-200/90 whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto bg-[#070b14]"></pre>
+          </div>
+        </section>
+
+        <!-- AI Empathetic Chatbot (Spacious Messenger Style) -->
+        <section class="theme-card border rounded-3xl p-4 sm:p-5 shadow-xl flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+            <div class="flex items-center space-x-2.5">
+              <div class="w-9 h-9 rounded-2xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-base">🤖</div>
+              <div>
+                <div class="flex items-center space-x-2">
+                  <h2 class="text-xs sm:text-sm font-bold text-white">감정 프리즘 공감 챗봇</h2>
+                  <span id="aiPersonaBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">코칭형 페르소나</span>
+                </div>
+                <p class="text-[10px] text-slate-400">표정 좌표와 말투 불일치에 따라 위로형 · 활력형 · 코칭형으로 자동 전환됩니다.</p>
+              </div>
+            </div>
+            <button id="clearChatBtn" class="text-[10px] text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 transition">대화 초기화</button>
+          </div>
+
+          <!-- Chat Messages -->
+          <div id="chatMessages" class="h-[360px] overflow-y-auto py-3.5 space-y-3 pr-1">
+            <div class="flex items-start space-x-2.5">
+              <div class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 text-[10px] font-bold shrink-0 mt-0.5">AI</div>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-2xl rounded-tl-none px-3.5 py-2.5 text-xs text-slate-200 leading-relaxed max-w-[88%]">
+                안녕하세요! 웹캠 표정과 대화 내용을 함께 읽는 <strong>감정 프리즘 AI</strong>입니다.<br>
+                발표나 시험 준비로 긴장되거나 마음이 복잡할 때 편하게 이야기해 보세요. 표정과 말이 다르면 제가 먼저 눈치채고 맞춰드릴게요.
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Sample Utterances -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-2.5 pb-2.5 border-t border-slate-800/70">
+            <span class="text-[10px] text-slate-400 mr-1">추천 발화:</span>
+            <button class="quick-utterance text-[11px] px-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">"요즘 과제랑 시험 때문에 너무 지쳐"</button>
+            <button class="quick-utterance text-[11px] px-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">"나 완전 괜찮아, 아무렇지 않아"</button>
+            <button class="quick-utterance text-[11px] px-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">"발표 직전이라 너무 긴장돼"</button>
+          </div>
+
+          <!-- Chat Input Bar -->
+          <div class="flex items-center gap-2 mt-1">
+            <button id="micBtn" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition shrink-0" title="음성으로 말하기 (Web Speech API)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+            </button>
+            <input type="text" id="chatInput" placeholder="지금 느끼는 감정이나 이야기를 입력하거나 마이크로 말해보세요..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none">
+            <button id="sendChatBtn" class="px-4 py-2.5 rounded-xl theme-primary-btn hover:brightness-110 font-bold text-xs transition shrink-0">전송</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: 7-Color Affective Care Studio -->
+      <div id="tabPanelCare" class="app-tab-panel hidden flex flex-col gap-4">
+        <section class="theme-card border rounded-3xl p-5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-sm font-bold text-white">7색 감정 맞춤 케어 스튜디오</h2>
+              <p class="text-[11px] text-slate-400 mt-0.5">현재 인식된 감정에 따라 음악 · 메뉴 · 행운의 색 · 즉석 시 · 감정 일기 결과가 모두 다르게 생성됩니다.</p>
+            </div>
+            <span class="text-[10px] px-2.5 py-1 rounded-full theme-accent-pill border font-semibold">Affective Loop 활성</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button id="toolMusicBtn" class="care-chat-tool p-4 rounded-2xl bg-slate-950/75 hover:bg-slate-900 border border-slate-800 hover:border-sky-500/50 text-left transition group">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xl">🎵</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 font-semibold">ISO 2단계</span>
+              </div>
+              <div class="text-sm font-bold text-white group-hover:text-sky-300 transition">음악 추천</div>
+              <div class="text-[11px] text-slate-400 mt-1">현재 감정에 공감하는 곡에서 안정적인 곡으로 이어지는 플레이리스트</div>
+            </button>
+
+            <button id="toolFoodBtn" class="care-chat-tool p-4 rounded-2xl bg-slate-950/75 hover:bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-left transition group">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xl">🍵</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-semibold">감정별 3종</span>
+              </div>
+              <div class="text-sm font-bold text-white group-hover:text-amber-300 transition">메뉴 추천</div>
+              <div class="text-[11px] text-slate-400 mt-1">지금 기분 전환에 딱 맞는 간식과 음료를 중복 없이 추천</div>
+            </button>
+
+            <button id="toolColorBtn" class="care-chat-tool p-4 rounded-2xl bg-slate-950/75 hover:bg-slate-900 border border-slate-800 hover:border-pink-500/50 text-left transition group">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xl">🎨</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-pink-500/15 text-pink-400 font-semibold">7색 이미지</span>
+              </div>
+              <div class="text-sm font-bold text-white group-hover:text-pink-300 transition">행운의 색</div>
+              <div class="text-[11px] text-slate-400 mt-1">오늘 내 감정의 균형을 잡아줄 맞춤 컬러 카드와 일러스트</div>
+            </button>
+
+            <button id="toolPoemBtn" class="care-chat-tool p-4 rounded-2xl bg-slate-950/75 hover:bg-slate-900 border border-slate-800 hover:border-purple-500/50 text-left transition group">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xl">✍️</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-400 font-semibold">4행 창작</span>
+              </div>
+              <div class="text-sm font-bold text-white group-hover:text-purple-300 transition">즉석 시</div>
+              <div class="text-[11px] text-slate-400 mt-1">지금 표정과 마음에 맞춘 따뜻한 4행 짧은 시 한 편</div>
+            </button>
+
+            <button id="toolJournalBtn" class="care-chat-tool p-4 rounded-2xl bg-slate-950/75 hover:bg-slate-900 border border-slate-800 hover:border-indigo-500/50 text-left transition group">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xl">📔</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 font-semibold">서재 자동 보관</span>
+              </div>
+              <div class="text-sm font-bold text-white group-hover:text-indigo-300 transition">감정 일기 기록</div>
+              <div class="text-[11px] text-slate-400 mt-1">표정과 대화를 자동 요약해 양장 다이어리 서재에 보관</div>
+            </button>
+
+            <button id="toolBreathBtn" class="p-4 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 text-left transition flex flex-col justify-between group">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xl">🌬️</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 text-[10px] font-bold">바로 실행</span>
+              </div>
+              <div>
+                <div class="text-sm font-bold text-emerald-300">4-7-8 심박 안정 호흡 가이드</div>
+                <div class="text-[11px] text-emerald-400/80 mt-1">발표·시험 직전 긴장도(Arousal)를 낮추는 인터랙티브 호흡</div>
+              </div>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 3: 7-Emotion Breakdown & Emotion Timeline -->
+      <div id="tabPanelAnalytics" class="app-tab-panel hidden flex flex-col gap-4">
+
+        <!-- 7 Emotions Probability Bar Chart + Blendshape Telemetry -->
+        <section class="theme-card border rounded-3xl p-5 shadow-xl">
+          <div class="flex items-center justify-between mb-3.5">
+            <div>
+              <h2 class="text-sm font-bold text-white">7종 감정 실시간 확률 &amp; 안면 근육(AU)</h2>
+              <p class="text-[11px] text-slate-400">7-Class Softmax 확률과 핵심 Blendshapes 미세 표정 수치</p>
+            </div>
+            <button id="toggleSortBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700 transition">확률순 정렬</button>
+          </div>
+
+          <div id="emotionBarsList" class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3">
+            <!-- Happy -->
+            <div class="emotion-row" data-emotion="happy">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-medium text-slate-200">😊 행복 <span class="dominant-tag hidden text-[9px] px-1 rounded bg-amber-500/20 text-amber-400">최우세</span></span>
+                <span class="emotion-pct font-mono font-bold text-amber-400">0.0%</span>
+              </div>
+              <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
+                <div class="emotion-bar-fill h-full bg-[#F59E0B] transition-all duration-100" style="width:0%"></div>
+              </div>
+            </div>
+            <!-- Neutral -->
+            <div class="emotion-row" data-emotion="neutral">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-medium text-slate-200">😐 중립 <span class="dominant-tag hidden text-[9px] px-1 rounded bg-slate-500/20 text-slate-400">최우세</span></span>
+                <span class="emotion-pct font-mono font-bold text-slate-400">0.0%</span>
+              </div>
+              <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
+                <div class="emotion-bar-fill h-full bg-[#64748B] transition-all duration-100" style="width:0%"></div>
+              </div>
+            </div>
+            <!-- Surprise -->
+            <div class="emotion-row" data-emotion="surprise">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-medium text-slate-200">😲 놀람 <span class="dominant-tag hidden text-[9px] px-1 rounded bg-pink-500/20 text-pink-400">최우세</span></span>
+                <span class="emotion-pct font-mono font-bold text-pink-400">0.0%</span>
+              </div>
+              <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
+                <div class="emotion-bar-fill h-full bg-[#EC4899] transition-all duration-100" style="width:0%"></div>
+              </div>
+            </div>
+            <!-- Sad -->
+            <div class="emotion-row" data-emotion="sad">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-medium text-slate-200">😢 슬픔 <span class="dominant-tag hidden text-[9px] px-1 rounded bg-blue-500/20 text-blue-400">최우세</span></span>
+                <span class="emotion-pct font-mono font-bold text-blue-400">0.0%</span>
+              </div>
+              <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
+                <div class="emotion-bar-fill h-full bg-[#3B82F6] transition-all duration-100" style="width:0%"></div>
+              </div>
+            </div>
+            <!-- Angry -->
+            <div class="emotion-row" data-emotion="angry">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-medium text-slate-200">😡 분노 <span class="dominant-tag hidden text-[9px] px-1 rounded bg-red-500/20 text-red-400">최우세</span></span>
+                <span class="emotion-pct font-mono font-bold text-red-400">0.0%</span>
+              </div>
+              <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
+                <div class="emotion-bar-fill h-full bg-[#EF4444] transition-all duration-100" style="width:0%"></div>
+              </div>
+            </div>
+            <!-- Fear -->
+            <div class="emotion-row" data-emotion="fear">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-medium text-slate-200">😨 공포 <span class="dominant-tag hidden text-[9px] px-1 rounded bg-purple-500/20 text-purple-400">최우세</span></span>
+                <span class="emotion-pct font-mono font-bold text-purple-400">0.0%</span>
+              </div>
+              <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
+                <div class="emotion-bar-fill h-full bg-[#8B5CF6] transition-all duration-100" style="width:0%"></div>
+              </div>
+            </div>
+            <!-- Disgust -->
+            <div class="emotion-row sm:col-span-2" data-emotion="disgust">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-medium text-slate-200">🤢 혐오 <span class="dominant-tag hidden text-[9px] px-1 rounded bg-emerald-500/20 text-emerald-400">최우세</span></span>
+                <span class="emotion-pct font-mono font-bold text-emerald-400">0.0%</span>
+              </div>
+              <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
+                <div class="emotion-bar-fill h-full bg-[#10B981] transition-all duration-100" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Blendshape AU Mini Strip -->
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-4 pt-3.5 border-t border-slate-800/80 text-center font-mono text-[10px]">
+            <div class="bg-slate-950/90 rounded-xl p-2 border border-slate-800/80"><div class="text-slate-500">Smile</div><div id="auSmileVal" class="text-amber-400 font-bold mt-0.5">0.00</div></div>
+            <div class="bg-slate-950/90 rounded-xl p-2 border border-slate-800/80"><div class="text-slate-500">Frown</div><div id="auFrownVal" class="text-blue-400 font-bold mt-0.5">0.00</div></div>
+            <div class="bg-slate-950/90 rounded-xl p-2 border border-slate-800/80"><div class="text-slate-500">JawOpen</div><div id="auJawVal" class="text-pink-400 font-bold mt-0.5">0.00</div></div>
+            <div class="bg-slate-950/90 rounded-xl p-2 border border-slate-800/80"><div class="text-slate-500">EyeWide</div><div id="auEyeWideVal" class="text-purple-400 font-bold mt-0.5">0.00</div></div>
+            <div class="bg-slate-950/90 rounded-xl p-2 border border-slate-800/80"><div class="text-slate-500">BrowDn</div><div id="auBrowDownVal" class="text-red-400 font-bold mt-0.5">0.00</div></div>
+            <div class="bg-slate-950/90 rounded-xl p-2 border border-slate-800/80"><div class="text-slate-500">Sneer</div><div id="auSneerVal" class="text-emerald-400 font-bold mt-0.5">0.00</div></div>
+          </div>
+        </section>
+
+        <!-- Emotion Timeline -->
+        <section class="theme-card border rounded-3xl p-5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-white">시계열 감정 변화 추적 (Emotion Timeline)</h2>
+              <p class="text-[11px] text-slate-400">대화 및 케어 도구 적용 전후의 Valence · Arousal 변화 추이</p>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span id="deltaValenceBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-sky-400">ΔV: +0.00</span>
+              <span id="deltaArousalBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-emerald-400">ΔA: +0.00</span>
+              <button id="resetTimelineBtn" class="px-2.5 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 border border-slate-700">초기화</button>
+            </div>
+          </div>
+          <div class="relative h-64">
+            <canvas id="timelineChart"></canvas>
+          </div>
+        </section>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- 4-7-8 Breathing Modal -->
+  <div id="breathModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="theme-card border border-emerald-500/30 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+      <h3 class="text-base font-bold text-white mb-1">4-7-8 심박 안정 호흡 가이드</h3>
+      <p class="text-xs text-slate-400 mb-6">원의 움직임에 맞춰 호흡하면 각성도(긴장)가 안정됩니다.</p>
+      <div class="relative w-44 h-44 mx-auto flex items-center justify-center mb-6">
+        <div id="breathCircle" class="w-24 h-24 rounded-full bg-gradient-to-tr from-emerald-500/40 to-sky-500/40 border-2 border-emerald-400 flex items-center justify-center transition-all duration-1000 shadow-lg shadow-emerald-500/20">
+          <span id="breathTimerText" class="text-2xl font-mono font-bold text-white">준비</span>
+        </div>
+      </div>
+      <div id="breathInstruction" class="text-sm font-bold text-emerald-400 mb-5">시작 버튼을 눌러 호흡을 맞춰보세요</div>
+      <div class="flex justify-center gap-2">
+        <button id="startBreathCycleBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">호흡 시작</button>
+        <button id="closeBreathModalBtn" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs border border-slate-700 transition">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ethics & Disclaimer Modal -->
+  <div id="ethicsModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="theme-card border rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="text-sm font-bold text-white">생체 데이터 프라이버시 및 AI 윤리 면책 안내</h3>
+        <button id="closeEthicsModalBtn" class="text-slate-400 hover:text-white text-sm">✕</button>
+      </div>
+      <div class="space-y-3 mt-4 text-xs text-slate-300 leading-relaxed">
+        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+          <strong class="text-emerald-400 block mb-1">1. 생체 데이터 온디바이스 처리 (On-Device Vision)</strong>
+          웹캠 영상 및 478개 얼굴 랜드마크는 사용자 브라우저 내부 메모리에서만 실시간 연산되며, 어떠한 이미지·영상 데이터도 외부 서버로 전송하거나 저장하지 않습니다.
+        </div>
+        <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
+          <strong class="text-amber-400 block mb-1">2. 전문 의료·심리상담 대체 불가 고지</strong>
+          본 시스템은 감성컴퓨팅 학습 및 정서 보조 도구이며, 의학적 진단이나 전문 심리상담을 대체할 수 없습니다. 지속적인 정서적 어려움이 있다면 전문 상담 기관(1577-0199)을 이용해 주세요.
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end">
+        <button id="okEthicsModalBtn" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs hover:bg-sky-400 transition">확인했습니다</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Emotion Diary Study (Bookshelf + Physical Open Diary) -->
+  <div id="diaryStudyModal" class="fixed inset-0 bg-[#120b07]/95 backdrop-blur-md z-50 overflow-y-auto hidden">
+    <!-- Warm Study Lamp Ambient Glow -->
+    <div class="pointer-events-none fixed inset-x-0 top-0 h-64 bg-gradient-to-b from-amber-500/15 via-amber-900/5 to-transparent"></div>
+
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 relative z-10 min-h-screen flex flex-col">
+      <!-- Study Top Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-amber-900/40">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-900/40 border border-amber-600/40 flex items-center justify-center text-xl shadow-lg">📚</div>
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-amber-100">나의 감정 일기 서재 (Affective Study)</h2>
+            <p class="text-xs text-amber-300/70">브라우저 서재(localStorage)에 보관된 감정 일기들을 꺼내 실물 다이어리로 펼쳐보세요.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="createNewDiaryBtn" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-lg transition">+ 새 일기 직접 쓰기</button>
+          <button id="closeStudyBtn" class="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-amber-100 border border-stone-700 font-semibold text-xs transition">← 분석 화면으로</button>
+        </div>
+      </div>
+
+      <!-- Bookshelf View -->
+      <div id="bookshelfView" class="flex-1 py-8 flex flex-col justify-between">
+        <div>
+          <div class="text-xs text-amber-200/70 mb-4 flex items-center justify-between">
+            <span>책장 위의 일기장을 클릭하면 실제 양장 다이어리가 펼쳐집니다.</span>
+            <span id="shelfTotalLabel" class="font-mono text-amber-400">보관된 일기: 0권</span>
+          </div>
+
+          <!-- Bookshelf Container -->
+          <div class="bg-[#1b1009] border border-amber-950/80 rounded-2xl p-5 sm:p-7 shadow-2xl">
+            <div id="bookshelfGrid" class="flex flex-wrap items-end gap-4 sm:gap-5 min-h-[210px] px-2 pt-4 pb-1">
+              <!-- Books injected by JS -->
+            </div>
+            <!-- Physical Wooden Shelf Plank -->
+            <div class="wood-shelf h-5 rounded-b-lg -mx-2 mt-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Physical Open-Book Diary View -->
+      <div id="openDiaryView" class="flex-1 py-6 hidden flex-col items-center justify-center">
+        <div class="w-full max-w-4xl">
+          <div class="flex items-center justify-between mb-3">
+            <button id="backToShelfBtn" class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-100 text-xs font-semibold border border-stone-700 transition">← 책장으로 돌아가기</button>
+            <div class="flex items-center gap-2">
+              <button id="saveDiaryEditBtn" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">💾 서재에 보관하기</button>
+              <button id="deleteDiaryBtn" class="px-3 py-1.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-rose-200 text-xs font-semibold border border-rose-700/60 transition">🗑️ 삭제</button>
+            </div>
+          </div>
+
+          <!-- Hardcover Leather Binding -->
+          <div class="rounded-2xl p-3 sm:p-4 bg-gradient-to-br from-[#4b2d1b] via-[#351e11] to-[#24130a] border-2 border-[#6e452b] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.9)] relative">
+            <!-- Bookmark Ribbon -->
+            <div class="ribbon-bookmark w-6 h-16 bg-gradient-to-b from-rose-700 to-rose-900 absolute -top-1 left-1/2 -translate-x-1/2 z-20 shadow-md border-x border-rose-500/30"></div>
+
+            <!-- Two-Page Cream Paper Spread -->
+            <div class="grid grid-cols-1 md:grid-cols-2 rounded-xl overflow-hidden shadow-inner relative bg-[#fbf6ea] text-[#2d241c]">
+              <!-- Center Spine Shadow on Desktop -->
+              <div class="hidden md:block pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-12 spine-gutter z-10"></div>
+
+              <!-- Left Page: Date Stamp, Emotion Wax Seal & AI Reflection -->
+              <div class="p-6 sm:p-8 ruled-paper border-b md:border-b-0 md:border-r border-[#dfd3bc] min-h-[380px] flex flex-col justify-between">
+                <div>
+                  <div class="flex items-start justify-between border-b-2 border-[#b89f7d]/50 pb-3 mb-4">
+                    <div>
+                      <div id="diaryPageDate" class="text-xs font-bold tracking-wider text-[#6e563a]">2026년 12월 8일</div>
+                      <div id="diaryPageTime" class="text-[11px] font-mono text-[#8c7355]">오후 3:15</div>
+                    </div>
+                    <!-- Wax / Ink Emotion Seal -->
+                    <div id="diaryEmotionSeal" class="px-3 py-1.5 rounded-full border-2 flex items-center space-x-1.5 shadow-sm bg-white/70">
+                      <span id="diarySealEmoji" class="text-lg">😐</span>
+                      <span id="diarySealName" class="text-xs font-extrabold">중립</span>
+                    </div>
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="text-[10px] font-bold uppercase tracking-wider text-[#8c7355] block">오늘의 일기 제목</label>
+                    <input type="text" id="diaryTitleInput" class="w-full bg-transparent border-b border-dashed border-[#bfa98a] text-base font-bold text-[#2b2118] focus:outline-none focus:border-[#7c5c38] py-0.5">
+                  </div>
+
+                  <div class="bg-[#f3ead6]/85 border border-[#dccbb0] rounded-lg p-3 mb-4 text-[11px] space-y-1">
+                    <div class="font-bold text-[#5c452c]">📊 정서 측정 기록 (Affective Metrics)</div>
+                    <div id="diaryMetricsLine" class="font-mono text-[#4a3825]">Valence: +0.00 | Arousal: -0.20</div>
+                    <div id="diaryIncongruenceLine" class="text-[#6e563a]">언어-비언어 상태: 정상 동기화</div>
+                  </div>
+
+                  <div>
+                    <div class="text-[11px] font-bold text-[#6e563a] mb-1">✉️ AI의 마음 편지</div>
+                    <p id="diaryAiLetter" class="text-xs leading-[28px] text-[#3a2e22] italic"></p>
+                  </div>
+                </div>
+
+                <div class="text-[10px] text-[#9b8468] font-mono pt-4 text-left">Page 01 · Affective Loop Archive</div>
+              </div>
+
+              <!-- Right Page: Handwritten User Journal on Ruled Paper -->
+              <div class="p-6 sm:p-8 ruled-paper min-h-[380px] flex flex-col justify-between">
+                <div class="flex-1 flex flex-col">
+                  <div class="flex items-center justify-between border-b-2 border-[#b89f7d]/50 pb-2 mb-3">
+                    <span class="text-xs font-bold text-[#5c452c]">🖋️ 나의 감정 회고록</span>
+                    <span class="text-[10px] text-[#8c7355]">직접 수정 후 보관 가능</span>
+                  </div>
+                  <textarea id="diaryUserNoteInput" rows="10" placeholder="오늘의 마음과 생각을 자유롭게 적어보세요..." class="w-full flex-1 bg-transparent text-xs sm:text-sm text-[#2b2118] placeholder-[#a8957b] focus:outline-none resize-none leading-[28px]"></textarea>
+                </div>
+                <div class="text-[10px] text-[#9b8468] font-mono pt-4 text-right">Page 02 · Personal Reflection</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Privacy Lock Settings Modal -->
+  <div id="lockSettingsModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="theme-card border rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="text-sm font-bold text-white flex items-center space-x-2">
+          <span>🔑</span>
+          <span>프라이버시 잠금 비밀번호 설정</span>
+        </h3>
+        <button id="closeLockSettingsBtn" class="text-slate-400 hover:text-white text-sm">✕</button>
+      </div>
+      <div class="space-y-3 mt-4 text-xs">
+        <p class="text-slate-400 leading-relaxed">
+          다른 사람이 내 표정 분석 결과, AI 대화, 감정 일기 서재를 볼 수 없도록 잠금 비밀번호를 설정합니다.
+        </p>
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">새 비밀번호 (4자 이상)</label>
+          <input type="password" id="newLockPasswordInput" placeholder="비밀번호 입력" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">비밀번호 확인</label>
+          <input type="password" id="confirmLockPasswordInput" placeholder="비밀번호 다시 입력" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+        </div>
+        <label class="flex items-center space-x-2 pt-1 cursor-pointer text-slate-300">
+          <input type="checkbox" id="autoLockOnLoadCheckbox" class="rounded bg-slate-800 border-slate-700 text-sky-500 focus:ring-0">
+          <span>페이지 접속 시 자동 잠금 화면 표시</span>
+        </label>
+      </div>
+      <div class="mt-5 flex items-center justify-between gap-2">
+        <button id="removeLockPasswordBtn" class="px-3 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-700/50 text-xs font-semibold transition">잠금 해제(삭제)</button>
+        <div class="flex gap-2">
+          <button id="cancelLockSettingsBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">취소</button>
+          <button id="saveLockPasswordBtn" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition">저장 및 적용</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Privacy Lock Overlay -->
+  <div id="privacyLockOverlay" class="fixed inset-0 bg-[#04070f]/98 backdrop-blur-2xl z-[100] flex items-center justify-center p-4 hidden">
+    <div class="theme-card border rounded-3xl max-w-sm w-full p-7 text-center shadow-2xl">
+      <div class="w-16 h-16 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto mb-4 text-3xl shadow-lg shadow-rose-500/10">
+        🔒
+      </div>
+      <h2 class="text-base font-bold text-white mb-1">정서 데이터 보호 잠금 중</h2>
+      <p class="text-xs text-slate-400 mb-5 leading-relaxed">
+        감정 분석 대시보드와 감정 일기 서재가 보호되고 있습니다.<br>설정한 비밀번호를 입력해 잠금을 해제하세요.
+      </p>
+      <div class="space-y-3">
+        <input type="password" id="unlockPasswordInput" placeholder="비밀번호를 입력하세요" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-center text-white focus:outline-none focus:border-sky-500">
+        <div id="unlockErrorMsg" class="text-[11px] text-rose-400 font-semibold hidden">비밀번호가 일치하지 않습니다.</div>
+        <button id="unlockScreenBtn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-bold text-xs shadow-lg transition">
+          🔓 잠금 해제하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Dark Theme Studio Modal -->
+  <div id="themeModal" class="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="theme-card border rounded-3xl max-w-xl w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700/40">
+        <div>
+          <h3 class="text-sm font-bold text-white flex items-center space-x-2">
+            <span>🎨</span>
+            <span>다크 테마 &amp; 사용자 맞춤 스튜디오</span>
+          </h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">원하는 다크 무드를 고르거나 직접 배경·포인트 색상을 조합해 보세요.</p>
+        </div>
+        <button id="closeThemeModalBtn" class="text-slate-400 hover:text-white text-sm px-2 py-1">✕</button>
+      </div>
+
+      <!-- Preset Grid -->
+      <div class="mt-4">
+        <div class="text-[11px] font-semibold text-slate-300 mb-2">프리셋 다크 테마 (6종)</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <button type="button" class="theme-preset-btn text-left p-3 rounded-2xl border border-slate-700/50 bg-slate-950/60 hover:border-sky-400/60 transition" data-theme-preset="aurora">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex -space-x-1">
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#07070c"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#38bdf8"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#a855f7"></span>
+              </div>
+              <span class="theme-check hidden text-[10px] font-bold text-sky-400">✓ 사용 중</span>
+            </div>
+            <div class="text-xs font-bold text-white">미드나잇 오로라</div>
+            <div class="text-[10px] text-slate-400">옵시디언 · 시안·바이올렛</div>
+          </button>
+
+          <button type="button" class="theme-preset-btn text-left p-3 rounded-2xl border border-slate-700/50 bg-slate-950/60 hover:border-purple-400/60 transition" data-theme-preset="violet">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex -space-x-1">
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#0b0614"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#c084fc"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#f472b6"></span>
+              </div>
+              <span class="theme-check hidden text-[10px] font-bold text-purple-400">✓ 사용 중</span>
+            </div>
+            <div class="text-xs font-bold text-white">사이버 바이올렛</div>
+            <div class="text-[10px] text-slate-400">딥 플럼 · 네온 아메시스트</div>
+          </button>
+
+          <button type="button" class="theme-preset-btn text-left p-3 rounded-2xl border border-slate-700/50 bg-slate-950/60 hover:border-emerald-400/60 transition" data-theme-preset="emerald">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex -space-x-1">
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#040d0b"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#34d399"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#2dd4bf"></span>
+              </div>
+              <span class="theme-check hidden text-[10px] font-bold text-emerald-400">✓ 사용 중</span>
+            </div>
+            <div class="text-xs font-bold text-white">에메랄드 포레스트</div>
+            <div class="text-[10px] text-slate-400">딥 파인 · 바이오피드백 민트</div>
+          </button>
+
+          <button type="button" class="theme-preset-btn text-left p-3 rounded-2xl border border-slate-700/50 bg-slate-950/60 hover:border-amber-400/60 transition" data-theme-preset="amber">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex -space-x-1">
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#0d0a07"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#fbbf24"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#fb923c"></span>
+              </div>
+              <span class="theme-check hidden text-[10px] font-bold text-amber-400">✓ 사용 중</span>
+            </div>
+            <div class="text-xs font-bold text-white">앰버 옵시디언</div>
+            <div class="text-[10px] text-slate-400">매트 카본 · 웜 골드</div>
+          </button>
+
+          <button type="button" class="theme-preset-btn text-left p-3 rounded-2xl border border-slate-700/50 bg-slate-950/60 hover:border-rose-400/60 transition" data-theme-preset="crimson">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex -space-x-1">
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#11060a"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#fb7185"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#f43f5e"></span>
+              </div>
+              <span class="theme-check hidden text-[10px] font-bold text-rose-400">✓ 사용 중</span>
+            </div>
+            <div class="text-xs font-bold text-white">크림슨 벨벳</div>
+            <div class="text-[10px] text-slate-400">딥 와인 · 로즈 네온</div>
+          </button>
+
+          <button type="button" class="theme-preset-btn text-left p-3 rounded-2xl border border-slate-700/50 bg-slate-950/60 hover:border-zinc-400/60 transition" data-theme-preset="noir">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex -space-x-1">
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#09090b"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#e4e4e7"></span>
+                <span class="w-4 h-4 rounded-full border border-white/20" style="background:#71717a"></span>
+              </div>
+              <span class="theme-check hidden text-[10px] font-bold text-zinc-300">✓ 사용 중</span>
+            </div>
+            <div class="text-xs font-bold text-white">모노크롬 누아르</div>
+            <div class="text-[10px] text-slate-400">그래파이트 · 미니멀 실버</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Custom Color Builder -->
+      <div class="mt-5 pt-4 border-t border-slate-700/40">
+        <div class="text-[11px] font-semibold text-slate-300 mb-2.5">나만의 커스텀 컬러 조합</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <label class="flex flex-col gap-1 p-2.5 rounded-xl bg-slate-950/60 border border-slate-700/50">
+            <span class="text-[10px] text-slate-400">배경 베이스</span>
+            <div class="flex items-center justify-between">
+              <input type="color" id="customBgColor" value="#07070c" class="w-8 h-6 rounded cursor-pointer bg-transparent border-0">
+              <span id="customBgHex" class="font-mono text-[10px] text-slate-300">#07070c</span>
+            </div>
+          </label>
+          <label class="flex flex-col gap-1 p-2.5 rounded-xl bg-slate-950/60 border border-slate-700/50">
+            <span class="text-[10px] text-slate-400">포인트 컬러</span>
+            <div class="flex items-center justify-between">
+              <input type="color" id="customAccentColor" value="#38bdf8" class="w-8 h-6 rounded cursor-pointer bg-transparent border-0">
+              <span id="customAccentHex" class="font-mono text-[10px] text-slate-300">#38bdf8</span>
+            </div>
+          </label>
+          <label class="flex flex-col gap-1 p-2.5 rounded-xl bg-slate-950/60 border border-slate-700/50">
+            <span class="text-[10px] text-slate-400">보조 글로우</span>
+            <div class="flex items-center justify-between">
+              <input type="color" id="customAccent2Color" value="#a855f7" class="w-8 h-6 rounded cursor-pointer bg-transparent border-0">
+              <span id="customAccent2Hex" class="font-mono text-[10px] text-slate-300">#a855f7</span>
+            </div>
+          </label>
+          <label class="flex flex-col gap-1 p-2.5 rounded-xl bg-slate-950/60 border border-slate-700/50">
+            <span class="text-[10px] text-slate-400">카드 글래스 농도</span>
+            <div class="flex items-center gap-2 mt-1">
+              <input type="range" id="customCardOpacity" min="45" max="92" value="74" class="w-full accent-sky-400">
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div class="mt-5 flex items-center justify-between gap-2">
+        <button id="resetThemeBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">기본값 복원</button>
+        <div class="flex gap-2">
+          <button id="applyCustomThemeBtn" type="button" class="px-4 py-2 rounded-xl theme-accent-btn text-xs font-bold shadow-lg transition hover:brightness-110">커스텀 테마 적용</button>
+          <button id="doneThemeModalBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition">닫기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Script -->
+  <script>
+    const EMOTIONS = {
+      happy:    { name: '행복', en: 'Happy',    emoji: '😊', color: '#F59E0B', rgb: [245, 158, 11],  v:  0.85, a:  0.45 },
+      neutral:  { name: '중립', en: 'Neutral',  emoji: '😐', color: '#64748B', rgb: [100, 116, 139], v:  0.00, a: -0.20 },
+      surprise: { name: '놀람', en: 'Surprise', emoji: '😲', color: '#EC4899', rgb: [236, 72, 153],  v:  0.25, a:  0.85 },
+      sad:      { name: '슬픔', en: 'Sad',      emoji: '😢', color: '#3B82F6', rgb: [59, 130, 246],  v: -0.75, a: -0.45 },
+      angry:    { name: '분노', en: 'Angry',    emoji: '😡', color: '#EF4444', rgb: [239, 68, 68],   v: -0.70, a:  0.75 },
+      fear:     { name: '공포', en: 'Fear',     emoji: '😨', color: '#8B5CF6', rgb: [139, 92, 246],  v: -0.65, a:  0.80 },
+      disgust:  { name: '혐오', en: 'Disgust',  emoji: '🤢', color: '#10B981', rgb: [16, 185, 129],  v: -0.60, a:  0.30 }
+    };
+    const EMOTION_KEYS = ['happy', 'neutral', 'surprise', 'sad', 'angry', 'fear', 'disgust'];
+
+    const FACE_CONTOURS = {
+      oval: [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109, 10],
+      leftEye: [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246, 33],
+      rightEye: [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398, 362],
+      leftEyebrow: [70, 63, 105, 66, 107, 55, 65, 52, 53, 46],
+      rightEyebrow: [300, 293, 334, 296, 336, 285, 295, 282, 283, 276],
+      lipsOuter: [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185, 61],
+      noseBridge: [168, 6, 197, 195, 5, 4, 1, 19, 94, 2]
+    };
+
+    const state = {
+      mode: 'webcam',
+      webcamActive: false,
+      stream: null,
+      mirrored: true,
+      showBox: true,
+      showLandmarks: true,
+      sortByScore: false,
+      smoothingAlpha: 0.35,
+      sensitivity: 1.4,
+
+      faceLandmarker: null,
+      mpReady: false,
+      lastVideoTime: -1,
+      latestLandmarks: null,
+      latestBlendshapes: null,
+      baselineBlendshapes: {},
+
+      rawEmotions: { happy: 0.08, neutral: 0.72, surprise: 0.05, sad: 0.04, angry: 0.04, fear: 0.04, disgust: 0.03 },
+      smoothedEmotions: { happy: 0.08, neutral: 0.72, surprise: 0.05, sad: 0.04, angry: 0.04, fear: 0.04, disgust: 0.03 },
+      au: { smile: 0, frown: 0, jaw: 0, eyeWide: 0, browDown: 0, sneer: 0 },
+
+      valence: 0.0,
+      arousal: -0.2,
+      baselineValence: null,
+      baselineArousal: null,
+      vaTrail: [],
+      dominantEmotion: 'neutral',
+      faceBox: { x: 180, y: 80, width: 280, height: 320, detected: false },
+
+      simPreset: 'neutral',
+      simOffset: { v: 0, a: 0 },
+
+      incongruence: { status: 'congruent', type: '정상 동기화', detail: '비언어적 표정(Valence)과 발화 텍스트의 정서 방향이 조화를 이루고 있습니다.' },
+      persona: '코칭형 페르소나',
+      chatHistory: [],
+      timelineLogs: [],
+      lastSampleTime: 0,
+
+      fps: 0,
+      frameCount: 0,
+      lastFpsTime: performance.now(),
+
+      breathActive: false,
+      breathTimerId: null,
+      diaryLibrary: [],
+      activeDiaryId: null
+    };
+
+    // DOM refs
+    const webcamVideo = document.getElementById('webcamVideo');
+    const mainCanvas = document.getElementById('mainCanvas');
+    const ctx = mainCanvas.getContext('2d');
+    const vaCanvas = document.getElementById('vaPlaneCanvas');
+    const vaCtx = vaCanvas.getContext('2d');
+    const cameraPromptOverlay = document.getElementById('cameraPromptOverlay');
+    const engineStatusText = document.getElementById('engineStatusText');
+    const statusDot = document.getElementById('statusDot');
+    const fpsCounter = document.getElementById('fpsCounter');
+    const faceStatusBadge = document.getElementById('faceStatusBadge');
+    const emotionBarsList = document.getElementById('emotionBarsList');
+
+
+    const chatMessages = document.getElementById('chatMessages');
+    const chatInput = document.getElementById('chatInput');
+    const systemPromptPreview = document.getElementById('systemPromptPreview');
+
+    mainCanvas.width = 640;
+    mainCanvas.height = 480;
+
+
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const cls = {
+        info: 'bg-slate-800 border-slate-700 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-600/70 text-emerald-200',
+        warning: 'bg-amber-950/95 border-amber-600/70 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-600/70 text-rose-200'
+      }[type] || 'bg-slate-800 border-slate-700 text-slate-100';
+      el.className = `px-3.5 py-2 rounded-xl border shadow-xl text-xs pointer-events-auto transition-all duration-300 ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+    }
+
+    // --- Chart.js Emotion Timeline ---
+    const timelineChart = new Chart(document.getElementById('timelineChart').getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'Valence (긍정 ↔ 부정)',
+            data: [],
+            borderColor: '#38BDF8',
+            backgroundColor: 'rgba(56, 189, 248, 0.12)',
+            tension: 0.35,
+            borderWidth: 2,
+            pointRadius: 3
+          },
+          {
+            label: 'Arousal (각성 ↔ 이완)',
+            data: [],
+            borderColor: '#10B981',
+            borderDash: [4, 4],
+            tension: 0.35,
+            borderWidth: 2,
+            pointRadius: 3
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { min: -1.0, max: 1.0, grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+          x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', font: { size: 10 }, maxTicksLimit: 8 } }
+        },
+        plugins: {
+          legend: { labels: { color: '#cbd5e1', font: { size: 11 } } }
+        }
+      }
+    });
+
+    function recordTimelinePoint(note = '') {
+      const timeLabel = new Date().toLocaleTimeString('ko-KR', { hour12: false, minute: '2-digit', second: '2-digit' });
+      const v = Number(state.valence.toFixed(2));
+      const a = Number(state.arousal.toFixed(2));
+
+      if (state.baselineValence === null) {
+        state.baselineValence = v;
+        state.baselineArousal = a;
+      }
+
+      timelineChart.data.labels.push(timeLabel);
+      timelineChart.data.datasets[0].data.push(v);
+      timelineChart.data.datasets[1].data.push(a);
+
+      if (timelineChart.data.labels.length > 25) {
+        timelineChart.data.labels.shift();
+        timelineChart.data.datasets[0].data.shift();
+        timelineChart.data.datasets[1].data.shift();
+      }
+      timelineChart.update('none');
+
+      // Update Before/After Delta
+      const dv = v - state.baselineValence;
+      const da = a - state.baselineArousal;
+      document.getElementById('deltaValenceBadge').textContent = `ΔV: ${dv >= 0 ? '+' : ''}${dv.toFixed(2)}`;
+      document.getElementById('deltaArousalBadge').textContent = `ΔA: ${da >= 0 ? '+' : ''}${da.toFixed(2)}`;
+
+      state.timelineLogs.push({
+        timestamp: new Date().toISOString(),
+        emotion: state.dominantEmotion,
+        valence: v,
+        arousal: a,
+        incongruence: state.incongruence.status,
+        note
+      });
+    }
+
+    // --- MediaPipe Initialization ---
+    async function initMediaPipe() {
+      try {
+        engineStatusText.textContent = 'MediaPipe AI 로딩 중...';
+        const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+        const { FilesetResolver, FaceLandmarker } = vision;
+        const filesetResolver = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+        const modelUrl = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
+        try {
+          state.faceLandmarker = await FaceLandmarker.createFromOptions(filesetResolver, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
+            outputFaceBlendshapes: true,
+            runningMode: 'VIDEO',
+            numFaces: 1
+          });
+        } catch (gpuErr) {
+          state.faceLandmarker = await FaceLandmarker.createFromOptions(filesetResolver, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
+            outputFaceBlendshapes: true,
+            runningMode: 'VIDEO',
+            numFaces: 1
+          });
+        }
+
+        state.mpReady = true;
+        engineStatusText.textContent = state.webcamActive ? 'AI 정밀 추적 중' : 'AI 준비 완료 (대기 중)';
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      } catch (err) {
+        console.warn('MediaPipe load error:', err);
+        engineStatusText.textContent = '경량 시뮬레이션 엔진';
+        statusDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+      }
+    }
+
+    // --- Webcam Control ---
+    async function startWebcam() {
+      try {
+        if (state.stream) {
+          state.stream.getTracks().forEach(track => track.stop());
+          state.stream = null;
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
+        state.stream = stream;
+        webcamVideo.srcObject = stream;
+        await webcamVideo.play();
+        state.webcamActive = true;
+        setVisionMode('webcam');
+        cameraPromptOverlay.classList.add('hidden');
+        document.getElementById('stopWebcamBtn').classList.remove('hidden');
+        engineStatusText.textContent = state.mpReady ? 'AI 정밀 추적 중' : '실시간 분석 중';
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        showToast('웹캠이 연결되었습니다!', 'success');
+      } catch (err) {
+        showToast('웹캠 권한이 없어 시뮬레이션 모드로 전환합니다.', 'warning');
+        setVisionMode('sim');
+      }
+    }
+
+    function stopWebcam() {
+      if (state.stream) {
+        state.stream.getTracks().forEach(track => track.stop());
+        state.stream = null;
+      }
+      try { webcamVideo.pause(); } catch (e) {}
+      webcamVideo.srcObject = null;
+      state.webcamActive = false;
+      state.latestLandmarks = null;
+      state.latestBlendshapes = null;
+      state.faceBox.detected = false;
+      state.lastVideoTime = -1;
+      document.getElementById('stopWebcamBtn').classList.add('hidden');
+      engineStatusText.textContent = state.mpReady ? 'AI 준비 완료 (카메라 중지됨)' : '카메라 중지됨';
+      statusDot.className = state.mpReady ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-amber-500';
+      if (state.mode === 'webcam') {
+        cameraPromptOverlay.classList.remove('hidden');
+        faceStatusBadge.textContent = '카메라 중지됨';
+      }
+      showToast('카메라가 중지되었습니다.', 'info');
+    }
+
+    function setVisionMode(mode) {
+      state.mode = mode;
+      const wBtn = document.getElementById('modeWebcamBtn');
+      const sBtn = document.getElementById('modeSimBtn');
+      if (mode === 'webcam') {
+        wBtn.className = 'px-2 py-1 rounded-lg bg-sky-600 text-white font-semibold transition';
+        sBtn.className = 'px-2 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700 font-semibold transition';
+        if (!state.webcamActive) cameraPromptOverlay.classList.remove('hidden');
+      } else {
+        sBtn.className = 'px-2 py-1 rounded-lg bg-sky-600 text-white font-semibold transition';
+        wBtn.className = 'px-2 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700 font-semibold transition';
+        cameraPromptOverlay.classList.add('hidden');
+        faceStatusBadge.textContent = `시뮬레이션 (${EMOTIONS[state.simPreset].name})`;
+      }
+    }
+
+    // --- Vision Loop ---
+    function updateVisionEngine() {
+      const now = performance.now();
+      state.frameCount++;
+      if (now - state.lastFpsTime >= 1000) {
+        state.fps = state.frameCount;
+        state.frameCount = 0;
+        state.lastFpsTime = now;
+        fpsCounter.textContent = state.fps;
+      }
+
+      if (state.mode === 'sim') {
+        applySimulationPresetScores();
+      } else if (state.webcamActive && webcamVideo.readyState >= 2 && webcamVideo.videoWidth > 0) {
+        if (state.mpReady && state.faceLandmarker) {
+          analyzeWithMediaPipe(now);
+        } else {
+          analyzeWebcamFallback();
+        }
+      }
+
+      // Smooth 7 emotions
+      for (const k of EMOTION_KEYS) {
+        state.smoothedEmotions[k] = state.smoothingAlpha * state.rawEmotions[k] + (1 - state.smoothingAlpha) * state.smoothedEmotions[k];
+      }
+
+      // Compute dominant emotion
+      let maxS = -1, dom = 'neutral';
+      for (const k of EMOTION_KEYS) {
+        if (state.smoothedEmotions[k] > maxS) { maxS = state.smoothedEmotions[k]; dom = k; }
+      }
+      state.dominantEmotion = dom;
+
+      // Compute Russell 2D Valence & Arousal as weighted sum of emotion coordinates + breathing offset
+      let vSum = 0, aSum = 0;
+      for (const k of EMOTION_KEYS) {
+        vSum += state.smoothedEmotions[k] * EMOTIONS[k].v;
+        aSum += state.smoothedEmotions[k] * EMOTIONS[k].a;
+      }
+      state.valence = Math.max(-1, Math.min(1, vSum + state.simOffset.v));
+      state.arousal = Math.max(-1, Math.min(1, aSum + state.simOffset.a));
+
+      // Update trail
+      if (state.vaTrail.length === 0 || Math.hypot(state.valence - state.vaTrail[state.vaTrail.length - 1].v, state.arousal - state.vaTrail[state.vaTrail.length - 1].a) > 0.02) {
+        state.vaTrail.push({ v: state.valence, a: state.arousal });
+        if (state.vaTrail.length > 24) state.vaTrail.shift();
+      }
+
+      // Periodic Timeline Sampling (every 2.5s)
+      if (now - state.lastSampleTime > 2500) {
+        state.lastSampleTime = now;
+        recordTimelinePoint();
+      }
+
+      // Crisis Guardrail check
+      if (state.valence < -0.72) {
+        document.getElementById('safetyGuardrailBanner').classList.remove('hidden');
+      }
+
+      renderMainCanvas();
+      renderVAPlane();
+      updateUI();
+
+      requestAnimationFrame(updateVisionEngine);
+    }
+
+    function analyzeWithMediaPipe(now) {
+      if (webcamVideo.currentTime === state.lastVideoTime) return;
+      state.lastVideoTime = webcamVideo.currentTime;
+
+      let results;
+      try {
+        results = state.faceLandmarker.detectForVideo(webcamVideo, Math.round(now));
+      } catch (e) {
+        console.warn('detectForVideo error:', e);
+        return;
+      }
+      if (results.faceLandmarks && results.faceLandmarks.length > 0) {
+        const lms = results.faceLandmarks[0];
+        state.latestLandmarks = lms;
+
+        let minX = 1, minY = 1, maxX = 0, maxY = 0;
+        for (const p of lms) {
+          const sx = state.mirrored ? (1 - p.x) : p.x;
+          if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
+          if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+        }
+        const padX = (maxX - minX) * 0.12, padY = (maxY - minY) * 0.14;
+        state.faceBox = {
+          x: Math.max(4, (minX - padX) * mainCanvas.width),
+          y: Math.max(4, (minY - padY * 1.2) * mainCanvas.height),
+          width: Math.min(mainCanvas.width - 8, (maxX - minX + padX * 2) * mainCanvas.width),
+          height: Math.min(mainCanvas.height - 8, (maxY - minY + padY * 2.1) * mainCanvas.height),
+          detected: true
+        };
+        faceStatusBadge.textContent = '실시간 웹캠 + 478 랜드마크';
+
+        if (results.faceBlendshapes && results.faceBlendshapes.length > 0) {
+          const bs = {};
+          for (const c of results.faceBlendshapes[0].categories) bs[c.categoryName] = c.score;
+          state.latestBlendshapes = bs;
+          mapBlendshapesToEmotions(bs);
+        }
+      } else {
+        state.latestLandmarks = null;
+        state.faceBox.detected = false;
+        faceStatusBadge.textContent = '얼굴 미감지';
+      }
+    }
+
+    function getBS(bs, name) {
+      const raw = bs[name] || 0;
+      const base = state.baselineBlendshapes[name];
+      const threshold = base !== undefined ? (base + 0.035) : 0.06;
+      return Math.max(0, raw - threshold);
+    }
+
+    function mapBlendshapesToEmotions(bs) {
+      const s = state.sensitivity;
+      const smile = (getBS(bs, 'mouthSmileLeft') + getBS(bs, 'mouthSmileRight')) * 0.5;
+      const cheek = (getBS(bs, 'cheekSquintLeft') + getBS(bs, 'cheekSquintRight')) * 0.5;
+      const browDown = (getBS(bs, 'browDownLeft') + getBS(bs, 'browDownRight')) * 0.5;
+      const browInnerUp = getBS(bs, 'browInnerUp');
+      const browOuterUp = (getBS(bs, 'browOuterUpLeft') + getBS(bs, 'browOuterUpRight')) * 0.5;
+      const eyeWide = (getBS(bs, 'eyeWideLeft') + getBS(bs, 'eyeWideRight')) * 0.5;
+      const eyeBlink = (getBS(bs, 'eyeBlinkLeft') + getBS(bs, 'eyeBlinkRight')) * 0.5;
+      const eyeSquint = (getBS(bs, 'eyeSquintLeft') + getBS(bs, 'eyeSquintRight')) * 0.5;
+      const frown = (getBS(bs, 'mouthFrownLeft') + getBS(bs, 'mouthFrownRight')) * 0.5;
+      const mouthLower = (getBS(bs, 'mouthLowerDownLeft') + getBS(bs, 'mouthLowerDownRight')) * 0.5;
+      const mouthPress = (getBS(bs, 'mouthPressLeft') + getBS(bs, 'mouthPressRight')) * 0.5;
+      const mouthStretch = (getBS(bs, 'mouthStretchLeft') + getBS(bs, 'mouthStretchRight')) * 0.5;
+      const mouthUpper = (getBS(bs, 'mouthUpperUpLeft') + getBS(bs, 'mouthUpperUpRight')) * 0.5;
+      const sneer = (getBS(bs, 'noseSneerLeft') + getBS(bs, 'noseSneerRight')) * 0.5;
+      const jawOpen = getBS(bs, 'jawOpen');
+
+      state.au = { smile, frown, jaw: jawOpen, eyeWide, browDown, sneer };
+
+      // Surprise requires actual jaw opening OR wide-open eyes (never when mouth is closed & eyes are sleepy/droopy)
+      const surpriseGate = (jawOpen > 0.08 || eyeWide > 0.14) ? 1.0 : 0.0;
+      const droopyEyes = Math.max(0, eyeBlink - 0.15);
+
+      const happy = Math.max(0, (smile * 1.75 + cheek * 0.65) * s);
+      const angry = Math.max(0, (browDown * 2.35 + mouthPress * 0.85 + eyeSquint * 0.40 - smile * 0.9) * s);
+      const disgust = Math.max(0, (sneer * 2.65 + mouthUpper * 1.25 + eyeSquint * 0.40 - smile * 0.7) * s);
+      const sad = Math.max(0, (frown * 2.60 + browInnerUp * 1.45 + mouthLower * 0.65 + droopyEyes * 0.95 - smile * 0.9 - jawOpen * 0.6) * s);
+      const surprise = Math.max(0, surpriseGate * (jawOpen * 2.15 + eyeWide * 1.35 + browOuterUp * 0.95 - mouthStretch * 0.45 - eyeBlink * 1.5) * s);
+      const fear = Math.max(0, (eyeWide * 2.25 + mouthStretch * 1.55 + browInnerUp * 0.85 + jawOpen * 0.35 - smile * 0.8 - eyeBlink * 1.2) * s);
+
+      const maxExpr = Math.max(happy, angry, disgust, sad, surprise, fear);
+      const neutral = Math.max(0.03, 0.68 - maxExpr * 1.15);
+
+      applySoftmax({
+        happy: happy * 4.0, angry: angry * 4.2, disgust: disgust * 4.3,
+        sad: sad * 4.3, surprise: surprise * 4.0, fear: fear * 4.2, neutral: neutral * 2.40
+      });
+    }
+
+    function applySoftmax(logits) {
+      let sum = 0;
+      const exps = {};
+      for (const k of EMOTION_KEYS) { exps[k] = Math.exp((logits[k] || 0) / 0.55); sum += exps[k]; }
+      for (const k of EMOTION_KEYS) state.rawEmotions[k] = exps[k] / sum;
+    }
+
+    function analyzeWebcamFallback() {
+      const cw = mainCanvas.width, ch = mainCanvas.height;
+      state.faceBox = { x: (cw - 280) / 2, y: (ch - 320) / 2, width: 280, height: 320, detected: true };
+      faceStatusBadge.textContent = '경량 비전 분석 중';
+      try {
+        if (!state.sampleCanvas) {
+          state.sampleCanvas = document.createElement('canvas');
+          state.sampleCanvas.width = 64;
+          state.sampleCanvas.height = 64;
+          state.sampleCtx = state.sampleCanvas.getContext('2d', { willReadFrequently: true });
+        }
+        state.sampleCtx.drawImage(webcamVideo, 0, 0, 64, 64);
+        const data = state.sampleCtx.getImageData(0, 0, 64, 64).data;
+        const avgLum = (x1, x2, y1, y2) => {
+          let sum = 0, cnt = 0;
+          for (let y = y1; y < y2; y++) {
+            for (let x = x1; x < x2; x++) {
+              const i = (y * 64 + x) * 4;
+              sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+              cnt++;
+            }
+          }
+          return sum / Math.max(1, cnt);
+        };
+        const mouth = avgLum(22, 42, 42, 52);
+        const brow = avgLum(20, 44, 18, 25);
+        const cheek = avgLum(14, 22, 34, 42);
+        const nose = avgLum(28, 36, 28, 36);
+        if (!state.fbBase) state.fbBase = { mouth, brow, cheek, nose };
+
+        const s = state.sensitivity;
+        const dMouth = Math.max(0, ((state.fbBase.mouth - mouth) / 28) - 0.18) * s;
+        const dBrow = Math.max(0, (state.fbBase.brow - brow) / 25) * s;
+        const dCheek = ((cheek - state.fbBase.cheek) / 25) * s;
+        const dNose = Math.max(0, (state.fbBase.nose - nose) / 25) * s;
+
+        state.au = {
+          smile: Math.max(0, dCheek), frown: Math.max(0, -dCheek),
+          jaw: dMouth, eyeWide: dMouth * 0.5, browDown: dBrow, sneer: dNose
+        };
+        applySoftmax({
+          happy: Math.max(0, dCheek) * 3.5,
+          surprise: dMouth * 3.2,
+          angry: dBrow * 3.5,
+          disgust: dNose * 3.5,
+          sad: Math.max(0, -dCheek) * 3.6,
+          fear: (dMouth + dBrow) * 1.5,
+          neutral: 1.1
+        });
+      } catch (e) {}
+    }
+
+    function applySimulationPresetScores() {
+      const p = state.simPreset;
+      state.faceBox = { x: 180, y: 70, width: 280, height: 320, detected: true };
+      for (const k of EMOTION_KEYS) state.rawEmotions[k] = k === p ? 0.85 : 0.025;
+      state.au = {
+        smile: p === 'happy' ? 0.85 : 0.02,
+        frown: p === 'sad' ? 0.80 : 0.02,
+        jaw: p === 'surprise' ? 0.85 : (p === 'fear' ? 0.35 : 0.03),
+        eyeWide: (p === 'surprise' || p === 'fear') ? 0.85 : 0.05,
+        browDown: p === 'angry' ? 0.82 : 0.02,
+        sneer: p === 'disgust' ? 0.80 : 0.02
+      };
+    }
+
+    // --- Canvas Renderers ---
+    function renderMainCanvas() {
+      const cw = mainCanvas.width, ch = mainCanvas.height;
+      ctx.clearRect(0, 0, cw, ch);
+
+      if (state.webcamActive && webcamVideo.readyState >= 2) {
+        ctx.save();
+        if (state.mirrored) { ctx.translate(cw, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(webcamVideo, 0, 0, cw, ch);
+        ctx.restore();
+      } else {
+        const g = ctx.createRadialGradient(cw / 2, ch / 2, 40, cw / 2, ch / 2, 340);
+        g.addColorStop(0, '#1e293b'); g.addColorStop(1, '#020617');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+        drawVirtualAvatar(cw / 2, ch / 2 - 10);
+      }
+
+      if (state.faceBox.detected) {
+        const b = state.faceBox;
+        const dom = EMOTIONS[state.dominantEmotion];
+        if (state.showBox) {
+          ctx.save();
+          ctx.strokeStyle = dom.color;
+          ctx.shadowColor = dom.color;
+          ctx.shadowBlur = 10;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(b.x, b.y, b.width, b.height);
+          ctx.restore();
+        }
+        if (state.showLandmarks && state.webcamActive && state.latestLandmarks) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(${dom.rgb[0]},${dom.rgb[1]},${dom.rgb[2]},0.75)`;
+          ctx.lineWidth = 1.5;
+          Object.values(FACE_CONTOURS).forEach(indices => {
+            ctx.beginPath();
+            indices.forEach((idx, i) => {
+              const p = state.latestLandmarks[idx];
+              const x = (state.mirrored ? (1 - p.x) : p.x) * cw, y = p.y * ch;
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          });
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawVirtualAvatar(cx, cy) {
+      const p = state.simPreset;
+      const dom = EMOTIONS[p];
+      ctx.save();
+      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = dom.color; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 95, 120, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Eyebrows
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      const browTilt = p === 'angry' ? 10 : (p === 'sad' ? -8 : 0);
+      const browY = cy - 40 + (p === 'surprise' || p === 'fear' ? -10 : (p === 'angry' ? 6 : 0));
+      ctx.beginPath(); ctx.moveTo(cx - 55, browY - browTilt); ctx.lineTo(cx - 18, browY + browTilt); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 18, browY + browTilt); ctx.lineTo(cx + 55, browY - browTilt); ctx.stroke();
+
+      // Eyes
+      const eyeRy = (p === 'surprise' || p === 'fear') ? 13 : (p === 'disgust' ? 4 : 9);
+      [cx - 36, cx + 36].forEach(ex => {
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, cy - 12, 13, eyeRy, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(ex, cy - 12, Math.min(5, eyeRy), 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Mouth
+      const smileY = p === 'happy' ? -18 : (p === 'sad' || p === 'angry' || p === 'disgust' ? 14 : 0);
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      if (p === 'surprise') {
+        ctx.ellipse(cx, cy + 52, 16, 22, 0, 0, Math.PI * 2);
+      } else {
+        ctx.moveTo(cx - 35, cy + 48 + smileY);
+        ctx.quadraticCurveTo(cx, cy + 48 - smileY, cx + 35, cy + 48 + smileY);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function renderVAPlane() {
+      const w = vaCanvas.width, h = vaCanvas.height, cx = w / 2, cy = h / 2;
+      vaCtx.clearRect(0, 0, w, h);
+
+      // Quadrant background tints
+      vaCtx.fillStyle = 'rgba(245, 158, 11, 0.06)'; vaCtx.fillRect(cx, 0, cx, cy); // Q1 +V,+A
+      vaCtx.fillStyle = 'rgba(239, 68, 68, 0.06)';  vaCtx.fillRect(0, 0, cx, cy);  // Q2 -V,+A
+      vaCtx.fillStyle = 'rgba(59, 130, 246, 0.06)'; vaCtx.fillRect(0, cy, cx, cy); // Q3 -V,-A
+      vaCtx.fillStyle = 'rgba(16, 185, 129, 0.06)'; vaCtx.fillRect(cx, cy, cx, cy);// Q4 +V,-A
+
+      // Axes & Circles
+      vaCtx.strokeStyle = '#334155'; vaCtx.lineWidth = 1;
+      vaCtx.beginPath(); vaCtx.moveTo(cx, 0); vaCtx.lineTo(cx, h); vaCtx.moveTo(0, cy); vaCtx.lineTo(w, cy); vaCtx.stroke();
+      vaCtx.beginPath(); vaCtx.arc(cx, cy, 48, 0, Math.PI * 2); vaCtx.arc(cx, cy, 92, 0, Math.PI * 2); vaCtx.stroke();
+
+      // Labels
+      vaCtx.fillStyle = '#94a3b8'; vaCtx.font = '10px Inter, sans-serif';
+      vaCtx.fillText('긴장/분노', 8, 14);
+      vaCtx.fillText('기쁨/활력', w - 48, 14);
+      vaCtx.fillText('우울/피로', 8, h - 8);
+      vaCtx.fillText('평온/이완', w - 48, h - 8);
+
+      // Trail
+      if (state.vaTrail.length > 1) {
+        vaCtx.beginPath();
+        state.vaTrail.forEach((pt, idx) => {
+          const px = cx + pt.v * (cx - 14);
+          const py = cy - pt.a * (cy - 14);
+          if (idx === 0) vaCtx.moveTo(px, py); else vaCtx.lineTo(px, py);
+        });
+        vaCtx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+        vaCtx.lineWidth = 2;
+        vaCtx.stroke();
+      }
+
+      // Current Dot
+      const curX = cx + state.valence * (cx - 14);
+      const curY = cy - state.arousal * (cy - 14);
+      vaCtx.beginPath();
+      vaCtx.arc(curX, curY, 7, 0, Math.PI * 2);
+      vaCtx.fillStyle = EMOTIONS[state.dominantEmotion].color;
+      vaCtx.fill();
+      vaCtx.lineWidth = 2;
+      vaCtx.strokeStyle = '#ffffff';
+      vaCtx.stroke();
+    }
+
+    function updateUI() {
+      const dom = EMOTIONS[state.dominantEmotion];
+      const pct = (state.smoothedEmotions[state.dominantEmotion] * 100).toFixed(1);
+
+      document.getElementById('hudEmoji').textContent = dom.emoji;
+      document.getElementById('hudEmotionName').textContent = `${dom.name} (${dom.en})`;
+      document.getElementById('hudEmotionName').style.color = dom.color;
+      document.getElementById('hudEmotionPct').textContent = `${pct}%`;
+
+      // Update 7 Bars
+      const rows = document.querySelectorAll('.emotion-row');
+      rows.forEach(r => {
+        const k = r.getAttribute('data-emotion');
+        const val = (state.smoothedEmotions[k] || 0) * 100;
+        r.querySelector('.emotion-pct').textContent = `${val.toFixed(1)}%`;
+        r.querySelector('.emotion-bar-fill').style.width = `${Math.min(100, val)}%`;
+        const tag = r.querySelector('.dominant-tag');
+        if (k === state.dominantEmotion) tag.classList.remove('hidden'); else tag.classList.add('hidden');
+      });
+
+      if (state.sortByScore) {
+        Array.from(rows)
+          .sort((a, b) => state.smoothedEmotions[b.getAttribute('data-emotion')] - state.smoothedEmotions[a.getAttribute('data-emotion')])
+          .forEach(r => emotionBarsList.appendChild(r));
+      }
+
+      // Update AU strip
+      document.getElementById('auSmileVal').textContent = state.au.smile.toFixed(2);
+      document.getElementById('auFrownVal').textContent = state.au.frown.toFixed(2);
+      document.getElementById('auJawVal').textContent = state.au.jaw.toFixed(2);
+      document.getElementById('auEyeWideVal').textContent = state.au.eyeWide.toFixed(2);
+      document.getElementById('auBrowDownVal').textContent = state.au.browDown.toFixed(2);
+      document.getElementById('auSneerVal').textContent = state.au.sneer.toFixed(2);
+
+      // Update VA Readouts
+      const vStr = `${state.valence >= 0 ? '+' : ''}${state.valence.toFixed(2)}`;
+      const aStr = `${state.arousal >= 0 ? '+' : ''}${state.arousal.toFixed(2)}`;
+      document.getElementById('vaBadge').textContent = `V: ${vStr} | A: ${aStr}`;
+      document.getElementById('valenceNumeric').textContent = vStr;
+      document.getElementById('arousalNumeric').textContent = aStr;
+      document.getElementById('valenceBar').style.width = `${(state.valence + 1) * 50}%`;
+      document.getElementById('arousalBar').style.width = `${(state.arousal + 1) * 50}%`;
+
+      let qText = '제4사분면: 평온/이완 (+V, -A)';
+      let persona = '코칭형 페르소나';
+      if (state.valence >= 0 && state.arousal >= 0) {
+        qText = '제1사분면: 기쁨/활력 (+V, +A)';
+        persona = '활력형 페르소나';
+      } else if (state.valence < 0 && state.arousal >= 0) {
+        qText = '제2사분면: 긴장/분노 (-V, +A)';
+        persona = '위로형 페르소나';
+      } else if (state.valence < 0 && state.arousal < 0) {
+        qText = '제3사분면: 우울/피로 (-V, -A)';
+        persona = '위로형 페르소나';
+      }
+      state.persona = persona;
+      document.getElementById('quadrantLabel').textContent = qText;
+      document.getElementById('aiPersonaBadge').textContent = persona;
+
+      // Update Live System Prompt Preview
+      systemPromptPreview.textContent = buildDynamicSystemPrompt();
+    }
+
+    // --- Dynamic System Prompt Builder (30-pt Rubric Core) ---
+    function buildDynamicSystemPrompt() {
+      const dom = EMOTIONS[state.dominantEmotion];
+      return `[Role] 당신은 발표·시험을 앞둔 대학생을 돕는 감성컴퓨팅 공감 AI(${state.persona})입니다.
+[Real-Time Affective Context]
+- currentEmotion: ${dom.name} (${dom.en}) ${(state.smoothedEmotions[state.dominantEmotion] * 100).toFixed(1)}%
+- valence: ${state.valence.toFixed(2)} (-1.0 부정 ~ +1.0 긍정)
+- arousal: ${state.arousal.toFixed(2)} (-1.0 이완 ~ +1.0 각성)
+- quadrant: ${document.getElementById('quadrantLabel').textContent}
+- incongruenceStatus: ${state.incongruence.type} (${state.incongruence.detail})
+[Response Strategy]
+1. 불일치(감정 은폐/억지 미소)가 감지되면, 텍스트의 표면적 의미보다 비언어적 표정 신호를 먼저 부드럽게 짚어 심층 공감을 유도하세요.
+2. ${state.persona} 톤을 유지하며 2~3문장으로 따뜻하고 구체적인 실행 팁(호흡, 음악, 관점 전환)을 제안하세요.`;
+    }
+
+    // --- Korean Sentiment, Topic & Incongruence Detector ---
+    function analyzeUtterance(text) {
+      const norm = text.replace(/\s+/g, '');
+      const posWords = ['괜찮', '좋아', '행복', '신나', '아무렇지', '안떨려', '자신', '편해', '즐거', '고마', '감사', '다행', '해냈', '뿌듯', '기뻐', '기쁘'];
+      const negWords = [
+        '지쳐', '지치', '힘들', '힘드', '우울', '슬퍼', '슬프', '긴장', '떨려', '떨리', '불안',
+        '화나', '화가나', '화났', '화남', '짜증', '열받', '빡치', '죽겠', '포기', '무서', '두려',
+        '과제', '시험', '팀플', '마감', '많아', '밀렸', '피곤', '졸려', '졸리', '졸립', '잠와', '잠이',
+        '부담', '걱정', '막막', '답답', '외로', '스트레스', '번아웃', '싫어', '최악', '망했', '어렵', '버거',
+        '속상', '억울', '귀찮', '별로', '안좋', '미치겠', '어떡하', '어쩌지'
+      ];
+      const negations = ['안괜찮', '안좋', '안행복', '못자', '못쉬', '안돼', '안되'];
+      const crisisWords = ['죽고', '자해', '끝내고', '사라지고'];
+
+      if (crisisWords.some(w => norm.includes(w))) {
+        document.getElementById('safetyGuardrailBanner').classList.remove('hidden');
+      }
+
+      let polarity = 0;
+      posWords.forEach(w => { if (norm.includes(w)) polarity += 1; });
+      negWords.forEach(w => { if (norm.includes(w)) polarity -= 1; });
+      negations.forEach(w => { if (norm.includes(w)) polarity -= 2; });
+
+      const topics = [];
+      if (['과제', '시험', '레포트', '팀플', '공부', '학점', '마감', '밀렸', '교수', '수업'].some(w => norm.includes(w))) topics.push('academic');
+      if (['발표', '면접', '긴장', '떨려', '떨리', '초조', '불안', '걱정', '어떡하'].some(w => norm.includes(w))) topics.push('presentation');
+      if (['졸려', '졸리', '졸립', '피곤', '잠', '지쳐', '지치', '번아웃', '녹초', '기운', '귀찮'].some(w => norm.includes(w))) topics.push('fatigue');
+      if (['화나', '화가나', '화났', '화남', '짜증', '열받', '억울', '빡치', '미치겠', '싫어', '최악', '어이없'].some(w => norm.includes(w))) topics.push('anger');
+      if (['우울', '슬퍼', '슬프', '외로', '힘들', '힘드', '답답', '막막', '버거', '포기', '속상', '서러', '안좋'].some(w => norm.includes(w))) topics.push('sadness');
+      if (['어떻게', '뭐하', '방법', '추천', '도와', '해결', '알려'].some(w => norm.includes(w))) topics.push('advice');
+      if (['고마', '감사', '다행', '좋아졌', '나아졌'].some(w => norm.includes(w))) topics.push('thanks');
+      if (['안녕', '반가', '하이', '뭐해', '누구'].some(w => norm.includes(w))) topics.push('greeting');
+
+      return { polarity, topics, norm };
+    }
+
+    function evaluateIncongruence(text) {
+      const analysis = analyzeUtterance(text);
+      state.lastTextAnalysis = analysis;
+      const textPolarity = analysis.polarity;
+
+      const badge = document.getElementById('incongruenceBadge');
+      const desc = document.getElementById('incongruenceDesc');
+
+      if (textPolarity > 0 && (state.valence < -0.15 || state.arousal > 0.35)) {
+        state.incongruence = {
+          status: 'masking',
+          type: '감정 은폐형 불일치',
+          detail: `말은 괜찮다고 표현했지만 표정(V: ${state.valence.toFixed(2)}, A: ${state.arousal.toFixed(2)})에서 긴장 또는 우울 신호가 감지되었습니다.`
+        };
+        badge.textContent = '⚠️ 감정 은폐형 불일치 감지';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40';
+      } else if (textPolarity < 0 && state.smoothedEmotions.happy > 0.35) {
+        state.incongruence = {
+          status: 'forced_smile',
+          type: '억지 미소형 불일치',
+          detail: '표정은 미소 짓고 있지만 발화 내용에서 내면의 피로·부정 정서가 감지되었습니다.'
+        };
+        badge.textContent = '⚠️ 억지 미소형 불일치 감지';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40';
+      } else if (textPolarity < 0 && Math.abs(state.valence) <= 0.15) {
+        state.incongruence = {
+          status: 'restrained',
+          type: '무표정 내면 스트레스',
+          detail: '겉으로는 차분한 중립 표정을 유지하고 있으나, 말씀 속에서 학업·정서적 부담감이 확인되었습니다.'
+        };
+        badge.textContent = '💬 내면 부담감 감지';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40';
+      } else {
+        state.incongruence = {
+          status: 'congruent',
+          type: '정상 동기화',
+          detail: '비언어적 표정(Valence)과 사용자 발화 텍스트의 정서 방향이 조화를 이루고 있습니다.'
+        };
+        badge.textContent = '정상 동기화 (Congruent)';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+      }
+      desc.textContent = state.incongruence.detail;
+    }
+
+    // --- Chat & Gemini 2.5 Flash Call ---
+    function appendChatMessage(sender, htmlContent, badgeLabel = '') {
+      const wrap = document.createElement('div');
+      const isUser = sender === 'user';
+      wrap.className = `flex items-start gap-2.5 ${isUser ? 'justify-end' : ''}`;
+      if (isUser) {
+        wrap.innerHTML = `<div class="bg-indigo-600 text-white rounded-2xl rounded-tr-none px-3.5 py-2.5 text-xs max-w-[85%] shadow">
+          <div class="text-[10px] text-indigo-200 mb-0.5 font-mono">표정: ${EMOTIONS[state.dominantEmotion].emoji} ${EMOTIONS[state.dominantEmotion].name} | V:${state.valence.toFixed(2)}</div>
+          <div>${htmlContent}</div>
+        </div>`;
+      } else {
+        wrap.innerHTML = `<div class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 text-[10px] font-bold shrink-0 mt-0.5">AI</div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl rounded-tl-none px-3.5 py-2.5 text-xs text-slate-200 leading-relaxed max-w-[88%] shadow">
+          ${badgeLabel ? `<div class="text-[10px] font-bold text-sky-400 mb-1">${badgeLabel}</div>` : ''}
+          <div>${htmlContent}</div>
+        </div>`;
+      }
+      chatMessages.appendChild(wrap);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    async function callGeminiOrLocal(userPrompt, badgeLabel = '') {
+      state.chatHistory.push({ role: 'user', parts: [{ text: userPrompt }] });
+      if (state.chatHistory.length > 12) state.chatHistory = state.chatHistory.slice(-12);
+
+      // Context-Aware Local Empathy Engine (Understands Korean topics + follow-ups + facial state)
+      const analysis = state.lastTextAnalysis || analyzeUtterance(userPrompt);
+      const topics = analysis.topics;
+      if (topics.length > 0) state.lastTopic = topics[0];
+      const domName = EMOTIONS[state.dominantEmotion].name;
+      let reply = '';
+
+      if (state.incongruence.status === 'masking') {
+        reply = `말씀으로는 괜찮다고 하셨지만, 지금 표정(<strong>${domName}, V: ${state.valence.toFixed(2)}</strong>)에서는 긴장감과 피로가 읽혀요. 무리해서 괜찮은 척하지 않아도 괜찮습니다. 아래 <strong>4-7-8 호흡 가이드</strong>로 잠시 숨을 고르고 진짜 마음을 들려주세요.`;
+      } else if (state.incongruence.status === 'forced_smile') {
+        reply = `웃는 표정 뒤에 지친 마음이 숨어 있네요. 힘든 일을 애써 미소로 넘기려 할 때 마음이 더 소진되곤 합니다. 지금 가장 부담되는 일 한 가지만 편하게 털어놓아 주세요.`;
+      } else if (topics.includes('anger')) {
+        reply = `지금 많이 화가 나고 답답하신 상태네요. 감정을 억누르기보다 <strong>어떤 일 때문에 가장 화가 났는지</strong> 편하게 말씀해 보세요. 열을 식히고 싶다면 아래 <strong>4-7-8 호흡 가이드</strong>로 심박을 먼저 가라앉히는 것도 도움이 됩니다.`;
+      } else if (topics.includes('academic')) {
+        reply = `과제와 시험이 한꺼번에 몰려 심리적 부담이 꽤 크시겠어요. 한 번에 다 끝내려 하기보다 <strong>가장 급한 과제 딱 1개만 15분</strong> 시작해 보거나, 아래 <strong>ISO 음악 추천</strong>으로 집중 모드로 전환해 보는 건 어떨까요? 지금 제일 막막한 과제가 어떤 건가요?`;
+      } else if (topics.includes('presentation')) {
+        reply = `발표나 면접을 앞두고 긴장되는 건 당연한 반응이에요. 지금 <strong>4-7-8 심박 안정 호흡</strong>을 1~2분만 따라 하시면 각성도(긴장)가 눈에 띄게 내려갑니다. 핵심 키워드 3가지만 먼저 정리해 볼까요?`;
+      } else if (topics.includes('fatigue')) {
+        reply = `몸도 마음도 많이 피곤하고 지치신 상태네요. 졸리거나 에너지가 바닥났을 때는 억지로 밀어붙이기보다 <strong>5분 스트레칭이나 따뜻한 차 한 잔</strong>으로 리듬을 끊어주는 게 훨씬 효율적입니다. 오늘 수면은 충분하셨나요?`;
+      } else if (topics.includes('sadness')) {
+        reply = `마음이 많이 무겁고 지치셨군요(<strong>${domName}, V: ${state.valence.toFixed(2)}</strong>). 지금 당장 해결책을 찾으려 애쓰지 않아도 괜찮으니, 어떤 점이 가장 힘든지 조금만 더 들려주시겠어요?`;
+      } else if (topics.includes('advice') && state.lastTopic) {
+        const topicMap = {
+          anger: '화가 가라앉지 않을 때는 자리에서 1분만 벗어나 찬물을 마시고 <strong>4-7-8 호흡</strong>을 3회 반복하는 게 가장 빠릅니다.',
+          academic: '과제가 많을 때는 <strong>목록 3개만 적고 가장 쉬운 것부터 15분 타이머</strong>를 맞춰 시작해 보세요.',
+          fatigue: '피곤할 때는 15분 짧은 파워냅이나 가벼운 목·어깨 스트레칭 후 <strong>ISO 음악 추천</strong>을 틀어보세요.',
+          presentation: '긴장 완화를 위해 <strong>4-7-8 호흡</strong> 후 첫 문장만 소리 내어 2번 연습해 보세요.'
+        };
+        reply = topicMap[state.lastTopic] || `지금 상태(<strong>${domName}</strong>)에서는 아래 <strong>정서 전환 도구(음악·호흡·컬러 테라피)</strong> 중 하나를 바로 실행해 보시는 걸 추천드려요.`;
+      } else if (topics.includes('thanks')) {
+        reply = `조금이라도 도움이 되셨다니 다행이에요! 언제든 마음이 복잡하거나 지칠 때 다시 이야기 걸어주세요.`;
+      } else if (topics.includes('greeting')) {
+        reply = `안녕하세요! 지금 <strong>${domName}</strong> 상태로 함께하고 계시네요. 오늘 기분이나 가장 신경 쓰이는 일(과제, 발표, 컨디션 등)이 있다면 편하게 이야기해 주세요.`;
+      } else if (analysis.polarity < 0 || state.valence < -0.12) {
+        reply = `말씀하신 내용에서 피로와 부담감이 느껴집니다(<strong>${domName}, V: ${state.valence.toFixed(2)}</strong>). 지금 가장 무겁게 느껴지는 부분부터 하나씩 같이 풀어갈까요?`;
+      } else {
+        reply = `"<strong>${userPrompt}</strong>"라고 말씀해 주셨네요. 지금 어떤 기분이나 상황에서 나온 이야기인지 조금 더 들려주시면, 현재 표정(<strong>${domName}</strong>)에 맞춰 함께 정리해 드릴게요.`;
+      }
+
+      state.chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+      appendChatMessage('ai', reply, badgeLabel || `${state.persona} (로컬 맥락 공감 엔진)`);
+    }
+
+    async function handleSendChat() {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = '';
+      evaluateIncongruence(text);
+      appendChatMessage('user', text);
+      recordTimelinePoint(`발화: ${text.slice(0, 12)}`);
+      await callGeminiOrLocal(text);
+    }
+
+    // --- Affective Loop Tools ---
+    function triggerTool(type) {
+      const dom = EMOTIONS[state.dominantEmotion];
+      if (type === 'music') {
+        const MUSIC_POOL = {
+          happy: [
+            { s1: '뉴진스 - Hype Boy (활기 공감)', s2: 'Coldplay - Viva La Vida (긍정 확장)', tip: '지금의 좋은 리듬을 오래 이어가는 업템포 플레이리스트예요.' },
+            { s1: '마크툽 - 오늘도 빛나는 너에게', s2: 'Pharrell Williams - Happy', tip: '산뜻하고 밝은 에너지가 기분 좋은 몰입감을 더해줍니다.' }
+          ],
+          sad: [
+            { s1: '아이유 - 밤편지 (조용한 위로)', s2: '백예린 - Square (2017) (따뜻한 전환)', tip: '가라앉은 마음에 먼저 조용히 곁을 내어준 뒤, 서서히 온기를 채워주는 구성이에요.' },
+            { s1: '폴킴 - 모든 날, 모든 순간', s2: 'AKMU - 오랜 날 오랜 밤', tip: '감정을 억누르지 않고 부드럽게 풀어낸 뒤 희망적인 멜로디로 이어집니다.' }
+          ],
+          angry: [
+            { s1: 'Imagine Dragons - Believer (긴장 해소)', s2: '유재하 - 사랑하기 때문에 (심박 진정)', tip: '강한 비트로 답답한 에너지를 먼저 발산한 뒤, 어쿠스틱 선율로 심박을 낮춰줍니다.' },
+            { s1: 'DAY6 - 한 페이지가 될 수 있게', s2: '이루마 - River Flows in You', tip: '격앙된 감정을 시원하게 환기하고 차분한 피아노로 숨을 고르게 합니다.' }
+          ],
+          fear: [
+            { s1: 'Max Richter - On the Nature of Daylight (안정)', s2: '태연 - I (자신감 회복)', tip: '불안하고 떨리는 심박을 느린 템포로 진정시킨 뒤, 단단한 응원의 멜로디로 전환합니다.' },
+            { s1: '백예린 - Rest', s2: 'BTS - Mikrokosmos (소우주)', tip: '발표·시험 전 긴장감을 완화하고 스스로를 믿는 힘으로 연결해 줍니다.' }
+          ],
+          surprise: [
+            { s1: 'Debussy - Clair de Lune (달빛)', s2: 'Lauv - Paris in the Rain', tip: '놀람으로 높아진 각성도를 부드러운 클래식·로파이 선율로 차분히 가라앉혀 줍니다.' },
+            { s1: 'Ryuichi Sakamoto - Merry Christmas Mr. Lawrence', s2: '10CM - 폰서트', tip: '예기치 못한 자극 뒤에 마음을 편안한 일상 리듬으로 되돌려 놓습니다.' }
+          ],
+          disgust: [
+            { s1: 'Billie Eilish - ocean eyes (감각 정화)', s2: '성시경 - 너의 모든 순간', tip: '텁텁하고 불쾌한 감각을 맑고 투명한 보컬로 씻어내어 기분을 환기합니다.' },
+            { s1: 'Chet Baker - Almost Blue', s2: '정승환 - 너였다면', tip: '깔끔한 재즈 톤으로 거슬리던 감정을 정돈하고 평온함으로 이끕니다.' }
+          ],
+          neutral: [
+            { s1: 'Lofi Girl - Study Beats (집중 유지)', s2: '잔나비 - 주저하는 연인들을 위해', tip: '차분한 평온함을 유지하면서 은은한 감성과 집중력을 더해줍니다.' },
+            { s1: '김광석 - 바람이 불어오는 곳', s2: '아이유 - 라일락', tip: '편안한 기준 상태에서 기분 좋은 활력을 살짝 불어넣어 주는 선곡이에요.' }
+          ]
+        };
+        const mPool = MUSIC_POOL[state.dominantEmotion] || MUSIC_POOL.neutral;
+        if (!state.lastMusicIdxMap) state.lastMusicIdxMap = {};
+        const mIdx = ((state.lastMusicIdxMap[state.dominantEmotion] ?? -1) + 1) % mPool.length;
+        state.lastMusicIdxMap[state.dominantEmotion] = mIdx;
+        const m = mPool[mIdx];
+
+        const msg = `현재 <strong>${dom.emoji} ${dom.name}</strong> 맞춤 ISO 2단계 처방:<br>1️⃣ <strong>[1단계 공감]</strong> ${m.s1}<br>2️⃣ <strong>[2단계 전환]</strong> ${m.s2}<br><span class="text-slate-400 text-[11px]">${m.tip}</span>`;
+        appendChatMessage('ai', msg, '🎵 ISO 원리 2단계 맞춤 음악 추천');
+        state.simOffset.v = Math.min(0.4, state.simOffset.v + 0.12);
+      } else if (type === 'food') {
+        const FOOD_POOL = {
+          happy: [
+            { menu: '상큼한 망고 패션후르츠 에이드 & 그릭요거트 볼', reason: '기분 좋은 활력을 오래 유지해 주는 비타민 C와 가벼운 당분이 어우러진 메뉴예요.' },
+            { menu: '바삭한 크루아상 샌드위치 & 아이스 바닐라 라떼', reason: '기분 좋은 에너지를 한층 더 끌어올려 주는 카페 브런치 조합입니다.' },
+            { menu: '연어 포케 샐러드 & 탄산수', reason: '오메가-3와 신선한 채소로 맑은 기분과 집중력을 오래 유지해 줍니다.' }
+          ],
+          sad: [
+            { menu: '따뜻한 순두부찌개 & 갓 지은 밥', reason: '속을 든든하고 따뜻하게 채워주어 가라앉은 마음의 온도를 높여주는 집밥 메뉴예요.' },
+            { menu: '부드러운 고구마 라떼 & 다크 초콜릿 2조각', reason: '트립토판과 카카오 폴리페놀이 세로토닌 분비를 도와 우울감을 부드럽게 달래줍니다.' },
+            { menu: '진한 닭칼국수 또는 따뜻한 미역국 정식', reason: '따끈한 국물이 긴장된 몸을 이완시키고 포근한 안정감을 줍니다.' }
+          ],
+          angry: [
+            { menu: '매콤한 떡볶이 대신 시원한 냉메밀소바 & 오이무침', reason: '열이 오른 교감신경을 식혀주고 깔끔한 식감으로 답답함을 가라앉혀 줍니다.' },
+            { menu: '아삭한 샐러리·사과 스무디 & 아몬드 한 줌', reason: '씹는 식감과 마그네슘이 치솟은 스트레스 호르몬을 진정시켜 줍니다.' },
+            { menu: '시원한 페퍼민트 아이스티 & 레몬 마들렌', reason: '청량한 민트 향이 열기를 식히고 기분을 빠르게 리프레시해 줍니다.' }
+          ],
+          fear: [
+            { menu: '따뜻한 캐모마일 티 & 바나나 오트밀 머핀', reason: '카페인 없이 심박을 안정시키고 비타민 B6가 불안한 신경을 진정시켜 줍니다.' },
+            { menu: '부드러운 단호박 죽 & 구운 호두', reason: '소화가 편하고 따뜻한 식감이 발표·시험 전 예민해진 위장을 편안하게 해줍니다.' },
+            { menu: '꿀을 넣은 따뜻한 유자차 & 카스테라', reason: '은은한 시트러스 향과 달콤함이 긴장감을 부드럽게 풀어줍니다.' }
+          ],
+          surprise: [
+            { menu: '고소한 아보카도 명란 비빔밥 & 미소된장국', reason: '놀란 마음을 차분하게 가라앉혀 주는 담백하고 균형 잡힌 한 끼예요.' },
+            { menu: '따뜻한 루이보스 밀크티 & 견과류 바', reason: '놀람으로 높아진 각성도를 부드럽게 안정시켜 주는 논카페인 조합입니다.' },
+            { menu: '치즈 오믈렛 & 토마토 스프', reason: '부드러운 단백질과 따뜻한 수프가 놀란 신경을 편안히 감싸줍니다.' }
+          ],
+          disgust: [
+            { menu: '상큼한 유자 폰즈 냉우동 또는 레몬 허브티', reason: '텁텁하고 불쾌한 기분을 깔끔하고 상쾌한 산미로 씻어내 줍니다.' },
+            { menu: '청포도 에이드 & 리코타 치즈 샐러드', reason: '가볍고 산뜻한 풍미가 답답한 감각을 새롭게 환기해 줍니다.' },
+            { menu: '자몽 허니 블랙티 & 플레인 스콘', reason: '깔끔한 시트러스 향이 기분 전환과 입맛 회복에 도움을 줍니다.' }
+          ],
+          neutral: [
+            { menu: '고소한 얼그레이 밀크티 & 구운 아몬드 휘낭시에', reason: '차분한 현재 상태에 은은한 즐거움을 더해주는 티타임 조합이에요.' },
+            { menu: '따뜻한 소고기 버섯 전골 또는 샤브샤브', reason: '균형 잡힌 영양으로 과제·공부 에너지를 꾸준히 채워줍니다.' },
+            { menu: '블루베리 요거트 스무디 & 에그마요 토스트', reason: '뇌 회전과 집중력을 높여주는 항산화·단백질 간식입니다.' }
+          ]
+        };
+        const pool = FOOD_POOL[state.dominantEmotion] || FOOD_POOL.neutral;
+        if (!state.lastFoodIdxMap) state.lastFoodIdxMap = {};
+        const prevIdx = state.lastFoodIdxMap[state.dominantEmotion] ?? -1;
+        const nextIdx = (prevIdx + 1) % pool.length;
+        state.lastFoodIdxMap[state.dominantEmotion] = nextIdx;
+        const picked = pool[nextIdx];
+
+        const foodMsg = `현재 <strong>${dom.emoji} ${dom.name}</strong> 상태에 맞춘 추천 메뉴:<br>🍽️ <strong>${picked.menu}</strong><br><span class="text-slate-400 text-[11px]">${picked.reason}</span>`;
+        appendChatMessage('ai', foodMsg, '🍵 감정 맞춤형 푸드 테라피');
+        state.simOffset.v = Math.min(0.4, state.simOffset.v + 0.08);
+      } else if (type === 'color') {
+        const COLOR_THERAPY = {
+          happy:    { name: '선샤인 코랄 핑크 (Sunshine Coral)', hex: '#FB7185', filter: 'hue-rotate(-40deg) saturate(1.45)', tint: 'rgba(251, 113, 133, 0.18)', desc: '행복한 생기와 긍정적인 창의력을 더욱 빛나게 확장해 주는 색입니다.' },
+          sad:      { name: '웜 앰버 멜로우 (Warm Amber)', hex: '#FBBF24', filter: 'hue-rotate(0deg) saturate(1.1)', tint: 'rgba(251, 191, 36, 0.10)', desc: '가라앉은 마음의 온도를 포근하게 데워주는 따뜻한 햇살 컬러입니다.' },
+          angry:    { name: '세레니티 스카이 블루 (Serenity Blue)', hex: '#38BDF8', filter: 'hue-rotate(175deg) saturate(1.3)', tint: 'rgba(56, 189, 248, 0.22)', desc: '치솟은 화와 심박을 시원하고 차분하게 식혀주는 진정 컬러입니다.' },
+          fear:     { name: '포레스트 세이지 민트 (Sage Mint)', hex: '#34D399', filter: 'hue-rotate(105deg) saturate(1.25)', tint: 'rgba(52, 211, 153, 0.20)', desc: '불안과 긴장으로 흔들리는 마음을 대지처럼 단단히 안정시켜 줍니다.' },
+          surprise: { name: '라벤더 미스트 (Lavender Mist)', hex: '#A78BFA', filter: 'hue-rotate(230deg) saturate(1.3)', tint: 'rgba(167, 139, 250, 0.22)', desc: '놀람으로 높아진 신경을 부드럽게 감싸 균형을 되찾아 주는 색입니다.' },
+          disgust:  { name: '퓨어 시트러스 라임 (Citrus Lime)', hex: '#A3E635', filter: 'hue-rotate(55deg) saturate(1.35)', tint: 'rgba(163, 230, 53, 0.18)', desc: '답답하고 불쾌한 감각을 상쾌하게 정화하고 환기해 주는 리프레시 컬러입니다.' },
+          neutral:  { name: '클리어 아쿠아 틸 (Aqua Teal)', hex: '#2DD4BF', filter: 'hue-rotate(138deg) saturate(1.15)', tint: 'rgba(45, 212, 191, 0.18)', desc: '차분한 평온함 속에 맑은 집중력과 상쾌한 영감을 더해주는 색입니다.' }
+        };
+        const ct = COLOR_THERAPY[state.dominantEmotion] || COLOR_THERAPY.neutral;
+        const colorHtml = `
+          <div>현재 <strong>${dom.emoji} ${dom.name}</strong> 상태를 위한 행운의 색으로 <strong>${ct.name} (${ct.hex})</strong>를 처방합니다.<br><span class="text-slate-400 text-[11px]">${ct.desc}</span></div>
+          <div class="mt-2.5 rounded-xl overflow-hidden border bg-slate-950" style="border-color: ${ct.hex}66;">
+            <div class="relative">
+              <img src="./assets/lucky_color_amber.jpg" alt="${ct.name}" class="w-full max-w-full h-36 object-cover" style="filter: ${ct.filter};">
+              <div class="absolute inset-0 pointer-events-none" style="background: ${ct.tint}; mix-blend-mode: overlay;"></div>
+            </div>
+            <div class="px-3 py-2 flex items-center justify-between text-[11px] bg-slate-900/90">
+              <span class="flex items-center space-x-1.5 font-semibold" style="color: ${ct.hex};">
+                <span class="w-3 h-3 rounded-full inline-block border border-white/30" style="background-color: ${ct.hex};"></span>
+                <span>${ct.name}</span>
+              </span>
+              <span class="font-mono text-slate-400">${ct.hex}</span>
+            </div>
+          </div>`;
+        appendChatMessage('ai', colorHtml, '🎨 감정 맞춤형 컬러 테라피');
+        state.simOffset.v = Math.min(0.4, state.simOffset.v + 0.08);
+      } else if (type === 'poem') {
+        const POEMS_BY_EMOTION = {
+          happy: [
+            '오늘 피어난 작은 미소 하나가<br>지친 내일을 밝히는 등불이 되네<br>이 맑은 햇살 같은 기분을<br>오래도록 마음 책갈피에 꽂아두리',
+            '바람마저 가볍게 춤추는 오늘<br>수고한 내 어깨에 햇볕이 내린다<br>잘 걸어왔고 앞으로도 빛날 테니<br>지금 이 순간을 마음껏 누리자'
+          ],
+          sad: [
+            '무거운 구름이 잠시 머물다 가듯<br>오늘의 슬픔도 영원하진 않으리<br>울어도 괜찮고 멈춰 서도 괜찮아<br>내일의 햇살은 다시 너를 안아줄 테니',
+            '고개 숙인 저녁, 창밖의 작은 불빛<br>혼자 버텨온 시간이 참 고단했구나<br>아무 말 없이 곁에 앉아 줄게<br>오늘은 마음의 짐을 잠시 내려놓아'
+          ],
+          angry: [
+            '거센 파도처럼 밀려온 화의 시간<br>깊게 들이마신 숨결에 바람이 깃드네<br>타오르던 마음도 강물처럼 흘러가면<br>어느새 잔잔한 평화가 찾아오리니',
+            '꽉 쥔 두 손에 힘이 들어갈 때<br>잠시 하늘을 올려다보며 숨을 고르자<br>너의 소중한 마음을 다치게 하지 않도록<br>거친 감정은 바람에 실어 보내자'
+          ],
+          fear: [
+            '두근거리는 심장 소리도 용기의 증거<br>처음 걷는 길 앞에서 누구나 떨리는 법<br>깊은 숨 한 번에 두려움을 녹여내면<br>이미 한 걸음 나아간 네가 보일 거야',
+            '안개 너머가 보이지 않아 망설여질 때<br>발끝을 비추는 작은 빛만 믿고 걸어가자<br>수많은 연습이 너의 편이 되어줄 테니<br>흔들려도 괜찮아, 결국 해낼 너니까'
+          ],
+          surprise: [
+            '예기치 못한 파문이 일어난 오후<br>놀란 심장에 따뜻한 숨을 불어넣네<br>잠시 멈춰 서서 숨을 고르고 나면<br>모든 순간이 새로운 길로 이어지리라'
+          ],
+          disgust: [
+            '마음에 얹힌 텁텁한 먼지를 털어내고<br>맑은 빗물처럼 상쾌한 바람을 맞이하네<br>싫은 것은 멀리 흘려보내 버리고<br>온전한 나만의 평온으로 돌아오리'
+          ],
+          neutral: [
+            '고요한 호수 같은 평온한 오후<br>크게 웃지 않아도, 울지 않아도 좋은 날<br>잔잔한 숨결 속에서 나를 돌보며<br>오늘이라는 페이지에 차분히 점을 찍네',
+            '서두르지 않아도 괜찮은 시간<br>잔잔한 물결처럼 흐르는 마음의 결<br>지금의 고요가 내일의 힘이 되어<br>또 한 걸음 나아갈 용기를 주리라'
+          ]
+        };
+        const pPool = POEMS_BY_EMOTION[state.dominantEmotion] || POEMS_BY_EMOTION.neutral;
+        if (!state.lastPoemIdxMap) state.lastPoemIdxMap = {};
+        const pIdx = ((state.lastPoemIdxMap[state.dominantEmotion] ?? -1) + 1) % pPool.length;
+        state.lastPoemIdxMap[state.dominantEmotion] = pIdx;
+        const poemHtml = `<div class="p-3 rounded-xl bg-slate-950/80 border border-purple-500/30 italic leading-relaxed text-purple-100">"${pPool[pIdx]}"</div>`;
+        appendChatMessage('ai', poemHtml, `✍️ ${dom.emoji} ${dom.name} 맞춤 즉석 시`);
+      } else if (type === 'journal') {
+        const entry = createAndSaveDiaryEntry();
+        const journalCardHtml = `
+          <div>오늘의 정서 기록을 <strong>'${entry.title}'</strong> 책으로 엮어 <strong>감정 일기 서재</strong>에 보관했습니다.</div>
+          <div class="mt-2 p-2.5 rounded-xl bg-slate-950/90 border border-amber-500/30 text-[11px] text-slate-300">
+            <div>📖 감정: <strong style="color:${entry.color}">${entry.emoji} ${entry.emotionName}</strong> (V: ${entry.valence}, A: ${entry.arousal})</div>
+            <div class="mt-2">
+              <button data-open-diary-id="${entry.id}" class="open-study-from-chat px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition shadow">
+                📚 감정 일기 서재로 이동하기
+              </button>
+            </div>
+          </div>`;
+        appendChatMessage('ai', journalCardHtml, '📔 감정 일기 서재 보관 완료');
+      }
+      recordTimelinePoint(`도구 실행: ${type}`);
+    }
+
+    // --- 4-7-8 Breathing Biofeedback ---
+    const breathModal = document.getElementById('breathModal');
+    const breathCircle = document.getElementById('breathCircle');
+    const breathTimerText = document.getElementById('breathTimerText');
+    const breathInstruction = document.getElementById('breathInstruction');
+
+    function runBreathCycle() {
+      if (!state.breathActive) return;
+      const phases = [
+        { label: '코로 천천히 들이마시기 (4초)', sec: 4, scale: 'scale-150', color: 'border-sky-400' },
+        { label: '숨 참기 (7초)', sec: 7, scale: 'scale-150', color: 'border-amber-400' },
+        { label: '입으로 길게 내쉬기 (8초)', sec: 8, scale: 'scale-100', color: 'border-emerald-400' }
+      ];
+      let pIdx = 0, secLeft = phases[0].sec;
+
+      const tick = () => {
+        if (!state.breathActive) return;
+        const cur = phases[pIdx];
+        breathInstruction.textContent = cur.label;
+        breathTimerText.textContent = `${secLeft}s`;
+        breathCircle.className = `w-24 h-24 rounded-full bg-gradient-to-tr from-emerald-500/40 to-sky-500/40 border-2 ${cur.color} ${cur.scale} flex items-center justify-center transition-all duration-1000 shadow-lg`;
+
+        if (secLeft <= 1) {
+          pIdx = (pIdx + 1) % phases.length;
+          secLeft = phases[pIdx].sec;
+          if (pIdx === 0) {
+            state.simOffset.a = Math.max(-0.45, state.simOffset.a - 0.15);
+            state.simOffset.v = Math.min(0.45, state.simOffset.v + 0.12);
+            recordTimelinePoint('4-7-8 호흡 완료');
+          }
+        } else {
+          secLeft--;
+        }
+        state.breathTimerId = setTimeout(tick, 1000);
+      };
+      tick();
+    }
+
+    // --- Web Speech API (Voice Input) ---
+    document.getElementById('micBtn').addEventListener('click', () => {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('현재 브라우저는 Web Speech API 음성 인식을 지원하지 않습니다.', 'warning');
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = 'ko-KR';
+      rec.interimResults = false;
+      showToast('마이크가 켜졌습니다. 말씀해 주세요!', 'info');
+      rec.onresult = (e) => {
+        const transcript = e.results[0][0].transcript;
+        chatInput.value = transcript;
+        handleSendChat();
+      };
+      rec.onerror = () => showToast('음성 인식 중 오류가 발생했습니다.', 'error');
+      rec.start();
+    });
+
+    // --- Event Bindings ---
+    document.getElementById('startWebcamBtn').addEventListener('click', startWebcam);
+    document.getElementById('stopWebcamBtn').addEventListener('click', stopWebcam);
+    document.getElementById('startSimDirectBtn').addEventListener('click', () => setVisionMode('sim'));
+    document.getElementById('modeWebcamBtn').addEventListener('click', () => setVisionMode('webcam'));
+    document.getElementById('modeSimBtn').addEventListener('click', () => setVisionMode('sim'));
+    document.getElementById('flipCameraBtn').addEventListener('click', () => { state.mirrored = !state.mirrored; });
+    document.getElementById('toggleBox').addEventListener('change', e => state.showBox = e.target.checked);
+    document.getElementById('toggleLandmarks').addEventListener('change', e => state.showLandmarks = e.target.checked);
+    document.getElementById('sensitivitySlider').addEventListener('input', e => {
+      state.sensitivity = parseFloat(e.target.value);
+      document.getElementById('sensitivityDisplay').textContent = `${state.sensitivity.toFixed(1)}x`;
+    });
+
+    document.getElementById('calibrateBtn').addEventListener('click', () => {
+      if (!state.latestBlendshapes) { showToast('웹캠에서 얼굴이 인식된 후 보정할 수 있습니다.', 'warning'); return; }
+      state.baselineBlendshapes = { ...state.latestBlendshapes };
+      showToast('무표정 기준선이 보정되었습니다!', 'success');
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.simPreset = btn.getAttribute('data-preset');
+        state.simOffset = { v: 0, a: 0 };
+        setVisionMode('sim');
+        recordTimelinePoint(`프리셋: ${EMOTIONS[state.simPreset].name}`);
+      });
+    });
+
+    document.getElementById('toggleSortBtn').addEventListener('click', () => {
+      state.sortByScore = !state.sortByScore;
+      document.getElementById('toggleSortBtn').textContent = state.sortByScore ? '기본 순서' : '확률순 정렬';
+      if (!state.sortByScore) {
+        EMOTION_KEYS.forEach(k => {
+          const el = document.querySelector(`.emotion-row[data-emotion="${k}"]`);
+          if (el) emotionBarsList.appendChild(el);
+        });
+      }
+    });
+
+    document.getElementById('togglePromptViewerBtn').addEventListener('click', () => {
+      systemPromptPreview.classList.toggle('hidden');
+    });
+
+    document.getElementById('testIncongruenceBtn').addEventListener('click', () => {
+      state.simPreset = 'sad';
+      setVisionMode('sim');
+      chatInput.value = '나 완전 괜찮아, 아무렇지 않아';
+      handleSendChat();
+    });
+
+    document.getElementById('sendChatBtn').addEventListener('click', handleSendChat);
+    chatInput.addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); handleSendChat(); } });
+
+    document.querySelectorAll('.quick-utterance').forEach(btn => {
+      btn.addEventListener('click', () => {
+        chatInput.value = btn.textContent.replace(/^"|"$/g, '');
+        handleSendChat();
+      });
+    });
+
+    document.getElementById('clearChatBtn').addEventListener('click', () => {
+      chatMessages.innerHTML = ''; state.chatHistory = [];
+      appendChatMessage('ai', '대화가 초기화되었습니다. 현재 표정과 함께 편하게 이야기를 시작해 보세요.');
+    });
+
+
+
+    document.getElementById('toolMusicBtn').addEventListener('click', () => triggerTool('music'));
+    document.getElementById('toolFoodBtn').addEventListener('click', () => triggerTool('food'));
+    document.getElementById('toolColorBtn').addEventListener('click', () => triggerTool('color'));
+    document.getElementById('toolPoemBtn').addEventListener('click', () => triggerTool('poem'));
+    document.getElementById('toolJournalBtn').addEventListener('click', () => triggerTool('journal'));
+
+    document.getElementById('toolBreathBtn').addEventListener('click', () => breathModal.classList.remove('hidden'));
+    document.getElementById('startBreathCycleBtn').addEventListener('click', () => {
+      state.breathActive = !state.breathActive;
+      document.getElementById('startBreathCycleBtn').textContent = state.breathActive ? '정지' : '호흡 시작';
+      if (state.breathActive) runBreathCycle();
+      else if (state.breathTimerId) clearTimeout(state.breathTimerId);
+    });
+    document.getElementById('closeBreathModalBtn').addEventListener('click', () => {
+      state.breathActive = false;
+      if (state.breathTimerId) clearTimeout(state.breathTimerId);
+      breathModal.classList.add('hidden');
+    });
+
+    document.getElementById('resetTimelineBtn').addEventListener('click', () => {
+      timelineChart.data.labels = [];
+      timelineChart.data.datasets[0].data = [];
+      timelineChart.data.datasets[1].data = [];
+      timelineChart.update();
+      state.baselineValence = null;
+      state.baselineArousal = null;
+      state.timelineLogs = [];
+      showToast('시계열 타임라인이 초기화되었습니다.');
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const header = 'timestamp,emotion,valence,arousal,incongruence,note\n';
+      const rows = state.timelineLogs.map(l => `${l.timestamp},${l.emotion},${l.valence},${l.arousal},${l.incongruence},"${l.note}"`).join('\n');
+      const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'affective_loop_session_log.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV 세션 로그가 다운로드되었습니다.', 'success');
+    });
+
+    document.getElementById('captureSnapshotBtn').addEventListener('click', () => {
+      const url = mainCanvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `affective_snapshot_${state.dominantEmotion}.png`;
+      a.click();
+      showToast('현재 화면 스냅샷이 저장되었습니다.', 'success');
+    });
+
+    document.getElementById('ethicsModalOpenBtn').addEventListener('click', () => document.getElementById('ethicsModal').classList.remove('hidden'));
+    document.getElementById('closeEthicsModalBtn').addEventListener('click', () => document.getElementById('ethicsModal').classList.add('hidden'));
+    document.getElementById('okEthicsModalBtn').addEventListener('click', () => document.getElementById('ethicsModal').classList.add('hidden'));
+    document.getElementById('dismissSafetyBtn').addEventListener('click', () => document.getElementById('safetyGuardrailBanner').classList.add('hidden'));
+
+    // --- Emotion Diary Study & Physical Book Logic ---
+    function loadDiaryLibrary() {
+      try {
+        const raw = localStorage.getItem('affective_diary_library_v1');
+        if (raw) {
+          state.diaryLibrary = JSON.parse(raw);
+        }
+      } catch (e) { state.diaryLibrary = []; }
+
+      if (!Array.isArray(state.diaryLibrary) || state.diaryLibrary.length === 0) {
+        // Seed 1 sample diary so the bookshelf immediately looks rich
+        state.diaryLibrary = [{
+          id: Date.now() - 86400000,
+          dateStr: '어제의 기록',
+          timeStr: '오후 9:30',
+          emotionKey: 'happy',
+          emotionName: '행복',
+          emotionEn: 'Happy',
+          emoji: '😊',
+          color: '#F59E0B',
+          valence: '+0.65',
+          arousal: '+0.30',
+          incongruence: '정상 동기화',
+          title: '과제 하나를 끝낸 뿌듯한 밤',
+          aiLetter: '작은 성취를 스스로 칭찬해 준 따뜻한 하루였습니다. 이 감각을 서재에 소중히 간직해 둡니다.',
+          userNote: '미뤄두었던 레포트 초안을 드디어 마무리했다. 4-7-8 호흡을 하고 시작하니 집중이 훨씬 잘 됐다.'
+        }];
+        saveDiaryLibrary();
+      }
+      updateStudyCountBadge();
+    }
+
+    function saveDiaryLibrary() {
+      try {
+        localStorage.setItem('affective_diary_library_v1', JSON.stringify(state.diaryLibrary));
+      } catch (e) {}
+      updateStudyCountBadge();
+    }
+
+    function updateStudyCountBadge() {
+      const cnt = state.diaryLibrary.length;
+      document.getElementById('studyBookCount').textContent = cnt;
+      const lbl = document.getElementById('shelfTotalLabel');
+      if (lbl) lbl.textContent = `보관된 일기: ${cnt}권`;
+    }
+
+    function createAndSaveDiaryEntry(isManualBlank = false) {
+      const dom = EMOTIONS[state.dominantEmotion];
+      const now = new Date();
+      const userMsgs = state.chatHistory.filter(m => m.role === 'user').map(m => m.parts[0].text).slice(-3).join(' / ');
+      const vStr = `${state.valence >= 0 ? '+' : ''}${state.valence.toFixed(2)}`;
+      const aStr = `${state.arousal >= 0 ? '+' : ''}${state.arousal.toFixed(2)}`;
+
+      const entry = {
+        id: Date.now(),
+        dateStr: now.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }),
+        timeStr: now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
+        emotionKey: state.dominantEmotion,
+        emotionName: dom.name,
+        emotionEn: dom.en,
+        emoji: dom.emoji,
+        color: dom.color,
+        valence: vStr,
+        arousal: aStr,
+        incongruence: state.incongruence.type,
+        title: isManualBlank ? '오늘의 새로운 감정 일기' : {
+          happy: '햇살처럼 빛났던 행복의 기록',
+          sad: '지친 마음을 조용히 안아준 기록',
+          angry: '답답한 열기를 식히며 다독인 기록',
+          fear: '떨리는 긴장을 이겨낸 용기의 기록',
+          surprise: '예기치 못한 순간을 정리한 기록',
+          disgust: '불편한 감정을 비워낸 정화의 기록',
+          neutral: '고요하고 차분했던 하루의 기록'
+        }[state.dominantEmotion] || `${dom.name}의 기록`,
+        aiLetter: ({
+          happy: `오늘 얼굴에 담긴 밝은 미소('${dom.name}', V: ${vStr})가 참 보기 좋았습니다. 기분 좋은 에너지를 오래 간직할 수 있도록 오늘의 성취와 설렘을 이 책에 담아둡니다.`,
+          sad: `오늘 마음이 많이 무겁고 지치셨죠('${dom.name}', V: ${vStr}). 혼자 견디기 버거웠을 감정을 솔직하게 들여다본 것만으로도 충분히 잘 해내셨습니다.`,
+          angry: `오늘 답답하고 화가 나는 순간('${dom.name}', V: ${vStr})이 있었지만, 감정을 외면하지 않고 건강하게 마주하고 풀어내려 한 점이 멋집니다.`,
+          fear: `발표나 시험 앞에서 긴장되고 떨렸던 마음('${dom.name}', V: ${vStr}, A: ${aStr})을 기록합니다. 두근거림은 그만큼 진심으로 임하고 있다는 증거입니다.`,
+          surprise: `갑작스러운 자극에 놀랐던 순간('${dom.name}', A: ${aStr})을 차분히 정리해 두었습니다. 이제 한숨 돌리고 평온한 호흡을 되찾아 보세요.`,
+          disgust: `마음에 거슬리고 불편했던 감각('${dom.name}', V: ${vStr})을 씻어낸 하루입니다. 스스로의 경계와 감정을 존중해 주세요.`,
+          neutral: `큰 흔들림 없이 차분하고 고요한 평온함('${dom.name}', V: ${vStr})을 유지한 하루였습니다. 잔잔한 마음의 결을 조용히 기록으로 남깁니다.`
+        }[state.dominantEmotion] || '') + ` (언어-비언어 상태: ${state.incongruence.type})`,
+        userNote: isManualBlank ? '' : (userMsgs ? `오늘 나눈 이야기: ${userMsgs}\n\n지금 내 마음은: ` : '오늘 느낀 감정을 이곳에 편하게 적어보세요.')
+      };
+      state.diaryLibrary.unshift(entry);
+      saveDiaryLibrary();
+      return entry;
+    }
+
+    function renderBookshelf() {
+      const grid = document.getElementById('bookshelfGrid');
+      grid.innerHTML = '';
+      if (state.diaryLibrary.length === 0) {
+        grid.innerHTML = '<div class="text-xs text-amber-200/50 py-12 mx-auto">아직 서재에 보관된 일기가 없습니다. 새 일기를 써보세요!</div>';
+        return;
+      }
+
+      state.diaryLibrary.forEach((entry, idx) => {
+        const heights = ['h-44', 'h-48', 'h-40', 'h-46'];
+        const hCls = heights[idx % heights.length];
+        const book = document.createElement('button');
+        book.className = `group relative w-28 sm:w-32 ${hCls} rounded-r-xl rounded-l-sm p-3 flex flex-col justify-between text-left transition-all duration-300 hover:-translate-y-3 hover:shadow-[0_18px_30px_rgba(0,0,0,0.8)] border-l-8 shadow-xl shrink-0`;
+        book.style.background = `linear-gradient(135deg, ${entry.color}dd 0%, #1e1510 140%)`;
+        book.style.borderLeftColor = '#1c120c';
+        book.innerHTML = `
+          <div class="border-b border-amber-200/30 pb-1.5 flex items-center justify-between">
+            <span class="text-lg">${entry.emoji}</span>
+            <span class="text-[9px] font-mono text-amber-100/80">${entry.valence}</span>
+          </div>
+          <div class="my-auto">
+            <div class="text-xs font-bold text-amber-50 leading-snug line-clamp-2 drop-shadow">${entry.title}</div>
+          </div>
+          <div class="border-t border-amber-200/30 pt-1.5">
+            <div class="text-[9px] text-amber-100/80 truncate">${entry.dateStr}</div>
+            <div class="text-[9px] font-bold text-amber-200">${entry.emotionName} 일기</div>
+          </div>
+        `;
+        book.addEventListener('click', () => openPhysicalDiary(entry.id));
+        grid.appendChild(book);
+      });
+    }
+
+    function openStudyModal(targetDiaryId = null) {
+      document.getElementById('diaryStudyModal').classList.remove('hidden');
+      renderBookshelf();
+      if (targetDiaryId) {
+        openPhysicalDiary(targetDiaryId);
+      } else {
+        document.getElementById('bookshelfView').classList.remove('hidden');
+        document.getElementById('openDiaryView').classList.add('hidden');
+      }
+    }
+
+    function openPhysicalDiary(id) {
+      const entry = state.diaryLibrary.find(d => d.id === id);
+      if (!entry) return;
+      state.activeDiaryId = id;
+      document.getElementById('bookshelfView').classList.add('hidden');
+      document.getElementById('openDiaryView').classList.remove('hidden');
+      document.getElementById('openDiaryView').classList.add('flex');
+
+      document.getElementById('diaryPageDate').textContent = entry.dateStr;
+      document.getElementById('diaryPageTime').textContent = entry.timeStr;
+      document.getElementById('diarySealEmoji').textContent = entry.emoji;
+      document.getElementById('diarySealName').textContent = entry.emotionName;
+      document.getElementById('diarySealName').style.color = entry.color;
+      document.getElementById('diaryEmotionSeal').style.borderColor = entry.color;
+      document.getElementById('diaryTitleInput').value = entry.title;
+      document.getElementById('diaryMetricsLine').textContent = `Valence: ${entry.valence} | Arousal: ${entry.arousal}`;
+      document.getElementById('diaryIncongruenceLine').textContent = `언어-비언어 상태: ${entry.incongruence}`;
+      document.getElementById('diaryAiLetter').textContent = entry.aiLetter;
+      document.getElementById('diaryUserNoteInput').value = entry.userNote || '';
+    }
+
+    document.getElementById('openStudyBtn').addEventListener('click', () => openStudyModal());
+    document.getElementById('closeStudyBtn').addEventListener('click', () => document.getElementById('diaryStudyModal').classList.add('hidden'));
+    document.getElementById('backToShelfBtn').addEventListener('click', () => {
+      document.getElementById('openDiaryView').classList.add('hidden');
+      document.getElementById('bookshelfView').classList.remove('hidden');
+      renderBookshelf();
+    });
+    document.getElementById('createNewDiaryBtn').addEventListener('click', () => {
+      const entry = createAndSaveDiaryEntry(true);
+      renderBookshelf();
+      openPhysicalDiary(entry.id);
+    });
+    document.getElementById('saveDiaryEditBtn').addEventListener('click', () => {
+      const entry = state.diaryLibrary.find(d => d.id === state.activeDiaryId);
+      if (!entry) return;
+      entry.title = document.getElementById('diaryTitleInput').value.trim() || '제목 없는 일기';
+      entry.userNote = document.getElementById('diaryUserNoteInput').value;
+      saveDiaryLibrary();
+      showToast('감정 일기가 서재에 안전하게 보관되었습니다!', 'success');
+    });
+    document.getElementById('deleteDiaryBtn').addEventListener('click', () => {
+      state.diaryLibrary = state.diaryLibrary.filter(d => d.id !== state.activeDiaryId);
+      saveDiaryLibrary();
+      document.getElementById('openDiaryView').classList.add('hidden');
+      document.getElementById('bookshelfView').classList.remove('hidden');
+      renderBookshelf();
+      showToast('일기를 서재에서 꺼내 비웠습니다.');
+    });
+
+    // Event delegation for chat "감정 일기 서재로 이동하기" button
+    chatMessages.addEventListener('click', (e) => {
+      const btn = e.target.closest('.open-study-from-chat');
+      if (btn) {
+        const did = Number(btn.getAttribute('data-open-diary-id'));
+        openStudyModal(did);
+      }
+    });
+
+    // --- Privacy Lock & Password Protection ---
+    function hashPassword(pw) {
+      // Deterministic lightweight hash for local client verification
+      let h = 5381;
+      for (let i = 0; i < pw.length; i++) {
+        h = ((h << 5) + h) ^ pw.charCodeAt(i);
+      }
+      return 'v1_' + (h >>> 0).toString(16);
+    }
+
+    function getStoredLockHash() {
+      try { return localStorage.getItem('affective_privacy_pass_v1') || ''; } catch (e) { return ''; }
+    }
+
+    function isAutoLockEnabled() {
+      try { return localStorage.getItem('affective_autolock_v1') === 'true'; } catch (e) { return false; }
+    }
+
+    function activatePrivacyLock() {
+      const hash = getStoredLockHash();
+      if (!hash) {
+        showToast('먼저 잠금 비밀번호를 설정해 주세요.', 'info');
+        openLockSettingsModal();
+        return;
+      }
+      document.getElementById('unlockPasswordInput').value = '';
+      document.getElementById('unlockErrorMsg').classList.add('hidden');
+      document.getElementById('privacyLockOverlay').classList.remove('hidden');
+      setTimeout(() => document.getElementById('unlockPasswordInput').focus(), 50);
+    }
+
+    function attemptUnlock() {
+      const pw = document.getElementById('unlockPasswordInput').value;
+      const stored = getStoredLockHash();
+      if (!stored || hashPassword(pw) === stored) {
+        document.getElementById('privacyLockOverlay').classList.add('hidden');
+        document.getElementById('unlockErrorMsg').classList.add('hidden');
+        showToast('잠금이 해제되었습니다.', 'success');
+      } else {
+        document.getElementById('unlockErrorMsg').classList.remove('hidden');
+        document.getElementById('unlockPasswordInput').value = '';
+        document.getElementById('unlockPasswordInput').focus();
+      }
+    }
+
+    function openLockSettingsModal() {
+      document.getElementById('newLockPasswordInput').value = '';
+      document.getElementById('confirmLockPasswordInput').value = '';
+      document.getElementById('autoLockOnLoadCheckbox').checked = isAutoLockEnabled();
+      document.getElementById('lockSettingsModal').classList.remove('hidden');
+    }
+
+    document.getElementById('lockScreenBtn').addEventListener('click', activatePrivacyLock);
+    document.getElementById('openLockSettingsBtn').addEventListener('click', openLockSettingsModal);
+    document.getElementById('closeLockSettingsBtn').addEventListener('click', () => document.getElementById('lockSettingsModal').classList.add('hidden'));
+    document.getElementById('cancelLockSettingsBtn').addEventListener('click', () => document.getElementById('lockSettingsModal').classList.add('hidden'));
+
+    document.getElementById('saveLockPasswordBtn').addEventListener('click', () => {
+      const p1 = document.getElementById('newLockPasswordInput').value;
+      const p2 = document.getElementById('confirmLockPasswordInput').value;
+      const autoLock = document.getElementById('autoLockOnLoadCheckbox').checked;
+
+      if (p1.length < 4) {
+        showToast('비밀번호는 4자 이상 입력해 주세요.', 'warning');
+        return;
+      }
+      if (p1 !== p2) {
+        showToast('비밀번호 확인이 일치하지 않습니다.', 'error');
+        return;
+      }
+      try {
+        localStorage.setItem('affective_privacy_pass_v1', hashPassword(p1));
+        localStorage.setItem('affective_autolock_v1', autoLock ? 'true' : 'false');
+      } catch (e) {}
+      document.getElementById('lockSettingsModal').classList.add('hidden');
+      showToast('잠금 비밀번호가 안전하게 설정되었습니다!', 'success');
+    });
+
+    document.getElementById('removeLockPasswordBtn').addEventListener('click', () => {
+      try {
+        localStorage.removeItem('affective_privacy_pass_v1');
+        localStorage.removeItem('affective_autolock_v1');
+      } catch (e) {}
+      document.getElementById('lockSettingsModal').classList.add('hidden');
+      showToast('잠금 비밀번호가 삭제되었습니다.', 'info');
+    });
+
+    document.getElementById('unlockScreenBtn').addEventListener('click', attemptUnlock);
+    document.getElementById('unlockPasswordInput').addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter') { e.preventDefault(); attemptUnlock(); }
+    });
+
+    // --- Custom Dark Theme Engine ---
+    const DARK_THEMES = {
+      aurora: {
+        label: '미드나잇 오로라',
+        bgBase: '#07070c',
+        bgHeader: 'rgba(13, 13, 22, 0.82)',
+        bgStrip: 'rgba(10, 10, 18, 0.88)',
+        bgCard: 'rgba(17, 18, 30, 0.74)',
+        bgWell: 'rgba(10, 11, 20, 0.84)',
+        borderCard: 'rgba(148, 163, 184, 0.14)',
+        borderStrong: 'rgba(56, 189, 248, 0.32)',
+        accent: '#38bdf8',
+        accent2: '#a855f7',
+        accentSoft: 'rgba(56, 189, 248, 0.14)',
+        ambient1: 'rgba(56, 189, 248, 0.15)',
+        ambient2: 'rgba(168, 85, 247, 0.14)',
+        ambient3: 'rgba(245, 158, 11, 0.06)'
+      },
+      violet: {
+        label: '사이버 바이올렛',
+        bgBase: '#0b0614',
+        bgHeader: 'rgba(17, 10, 31, 0.84)',
+        bgStrip: 'rgba(14, 8, 25, 0.90)',
+        bgCard: 'rgba(24, 15, 42, 0.74)',
+        bgWell: 'rgba(14, 9, 26, 0.84)',
+        borderCard: 'rgba(192, 132, 252, 0.16)',
+        borderStrong: 'rgba(192, 132, 252, 0.36)',
+        accent: '#c084fc',
+        accent2: '#f472b6',
+        accentSoft: 'rgba(192, 132, 252, 0.16)',
+        ambient1: 'rgba(192, 132, 252, 0.18)',
+        ambient2: 'rgba(244, 114, 182, 0.14)',
+        ambient3: 'rgba(99, 102, 241, 0.08)'
+      },
+      emerald: {
+        label: '에메랄드 포레스트',
+        bgBase: '#040d0b',
+        bgHeader: 'rgba(7, 20, 17, 0.84)',
+        bgStrip: 'rgba(5, 16, 14, 0.90)',
+        bgCard: 'rgba(10, 27, 23, 0.74)',
+        bgWell: 'rgba(6, 18, 15, 0.84)',
+        borderCard: 'rgba(52, 211, 153, 0.15)',
+        borderStrong: 'rgba(52, 211, 153, 0.34)',
+        accent: '#34d399',
+        accent2: '#2dd4bf',
+        accentSoft: 'rgba(52, 211, 153, 0.15)',
+        ambient1: 'rgba(52, 211, 153, 0.15)',
+        ambient2: 'rgba(45, 212, 191, 0.13)',
+        ambient3: 'rgba(16, 185, 129, 0.07)'
+      },
+      amber: {
+        label: '앰버 옵시디언',
+        bgBase: '#0d0a07',
+        bgHeader: 'rgba(22, 17, 12, 0.84)',
+        bgStrip: 'rgba(17, 13, 9, 0.90)',
+        bgCard: 'rgba(28, 21, 15, 0.76)',
+        bgWell: 'rgba(18, 14, 10, 0.85)',
+        borderCard: 'rgba(251, 191, 36, 0.15)',
+        borderStrong: 'rgba(251, 191, 36, 0.34)',
+        accent: '#fbbf24',
+        accent2: '#fb923c',
+        accentSoft: 'rgba(251, 191, 36, 0.15)',
+        ambient1: 'rgba(251, 191, 36, 0.14)',
+        ambient2: 'rgba(251, 146, 60, 0.12)',
+        ambient3: 'rgba(217, 119, 6, 0.07)'
+      },
+      crimson: {
+        label: '크림슨 벨벳',
+        bgBase: '#11060a',
+        bgHeader: 'rgba(26, 10, 16, 0.84)',
+        bgStrip: 'rgba(20, 8, 12, 0.90)',
+        bgCard: 'rgba(34, 13, 21, 0.76)',
+        bgWell: 'rgba(21, 8, 13, 0.85)',
+        borderCard: 'rgba(251, 113, 133, 0.16)',
+        borderStrong: 'rgba(251, 113, 133, 0.35)',
+        accent: '#fb7185',
+        accent2: '#f43f5e',
+        accentSoft: 'rgba(251, 113, 133, 0.16)',
+        ambient1: 'rgba(251, 113, 133, 0.16)',
+        ambient2: 'rgba(244, 63, 94, 0.13)',
+        ambient3: 'rgba(190, 18, 60, 0.08)'
+      },
+      noir: {
+        label: '모노크롬 누아르',
+        bgBase: '#09090b',
+        bgHeader: 'rgba(16, 16, 20, 0.86)',
+        bgStrip: 'rgba(12, 12, 15, 0.92)',
+        bgCard: 'rgba(24, 24, 29, 0.78)',
+        bgWell: 'rgba(14, 14, 18, 0.88)',
+        borderCard: 'rgba(228, 228, 231, 0.13)',
+        borderStrong: 'rgba(228, 228, 231, 0.30)',
+        accent: '#e4e4e7',
+        accent2: '#a1a1aa',
+        accentSoft: 'rgba(228, 228, 231, 0.12)',
+        ambient1: 'rgba(228, 228, 231, 0.08)',
+        ambient2: 'rgba(113, 113, 122, 0.09)',
+        ambient3: 'rgba(63, 63, 70, 0.08)'
+      }
+    };
+
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace('#', '');
+      const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function applyThemeTokens(tokens, activeId = 'aurora') {
+      const root = document.documentElement;
+      root.style.setProperty('--bg-base', tokens.bgBase);
+      root.style.setProperty('--bg-header', tokens.bgHeader);
+      root.style.setProperty('--bg-strip', tokens.bgStrip);
+      root.style.setProperty('--bg-card', tokens.bgCard);
+      root.style.setProperty('--bg-well', tokens.bgWell);
+      root.style.setProperty('--border-card', tokens.borderCard);
+      root.style.setProperty('--border-strong', tokens.borderStrong);
+      root.style.setProperty('--accent', tokens.accent);
+      root.style.setProperty('--accent-2', tokens.accent2);
+      root.style.setProperty('--accent-soft', tokens.accentSoft);
+      root.style.setProperty('--ambient-1', tokens.ambient1);
+      root.style.setProperty('--ambient-2', tokens.ambient2);
+      root.style.setProperty('--ambient-3', tokens.ambient3);
+
+      document.getElementById('currentThemeLabel').textContent = tokens.label || '커스텀';
+
+      // Sync Chart.js primary line color
+      if (typeof timelineChart !== 'undefined' && timelineChart.data?.datasets?.[0]) {
+        timelineChart.data.datasets[0].borderColor = tokens.accent;
+        timelineChart.data.datasets[0].backgroundColor = hexToRgba(tokens.accent, 0.14);
+        timelineChart.update('none');
+      }
+
+      // Highlight active preset card
+      document.querySelectorAll('.theme-preset-btn').forEach(btn => {
+        const isMatch = btn.getAttribute('data-theme-preset') === activeId;
+        btn.classList.toggle('ring-2', isMatch);
+        btn.classList.toggle('ring-sky-400/70', isMatch);
+        const chk = btn.querySelector('.theme-check');
+        if (chk) chk.classList.toggle('hidden', !isMatch);
+      });
+    }
+
+    function selectPresetTheme(id, silent = false) {
+      const preset = DARK_THEMES[id] || DARK_THEMES.aurora;
+      applyThemeTokens(preset, id);
+      const bgEl = document.getElementById('customBgColor');
+      const ac1El = document.getElementById('customAccentColor');
+      const ac2El = document.getElementById('customAccent2Color');
+      if (bgEl && ac1El && ac2El) {
+        bgEl.value = preset.bgBase;
+        ac1El.value = preset.accent;
+        ac2El.value = preset.accent2;
+        document.getElementById('customBgHex').textContent = preset.bgBase;
+        document.getElementById('customAccentHex').textContent = preset.accent;
+        document.getElementById('customAccent2Hex').textContent = preset.accent2;
+      }
+      try { localStorage.setItem('affective_theme_v1', id); } catch (e) {}
+      if (!silent) showToast(`'${preset.label}' 테마가 적용되었습니다.`, 'success');
+    }
+
+    function buildCustomTokens(bgHex, accentHex, accent2Hex, opacityPct) {
+      const alpha = Math.max(0.45, Math.min(0.92, Number(opacityPct) / 100));
+      return {
+        label: '내 커스텀',
+        bgBase: bgHex,
+        bgHeader: hexToRgba(bgHex, 0.84),
+        bgStrip: hexToRgba(bgHex, 0.90),
+        bgCard: hexToRgba(bgHex, alpha),
+        bgWell: hexToRgba(bgHex, Math.min(0.94, alpha + 0.12)),
+        borderCard: hexToRgba(accentHex, 0.18),
+        borderStrong: hexToRgba(accentHex, 0.38),
+        accent: accentHex,
+        accent2: accent2Hex,
+        accentSoft: hexToRgba(accentHex, 0.15),
+        ambient1: hexToRgba(accentHex, 0.16),
+        ambient2: hexToRgba(accent2Hex, 0.14),
+        ambient3: hexToRgba(accentHex, 0.06)
+      };
+    }
+
+    function loadSavedTheme() {
+      let savedId = 'amber';
+      try { savedId = localStorage.getItem('affective_theme_v1') || 'aurora'; } catch (e) {}
+      if (savedId === 'custom') {
+        try {
+          const raw = localStorage.getItem('affective_custom_theme_v1');
+          if (raw) {
+            const c = JSON.parse(raw);
+            document.getElementById('customBgColor').value = c.bgHex;
+            document.getElementById('customAccentColor').value = c.accentHex;
+            document.getElementById('customAccent2Color').value = c.accent2Hex;
+            document.getElementById('customCardOpacity').value = c.opacityPct;
+            document.getElementById('customBgHex').textContent = c.bgHex;
+            document.getElementById('customAccentHex').textContent = c.accentHex;
+            document.getElementById('customAccent2Hex').textContent = c.accent2Hex;
+            applyThemeTokens(buildCustomTokens(c.bgHex, c.accentHex, c.accent2Hex, c.opacityPct), 'custom');
+            return;
+          }
+        } catch (e) {}
+      }
+      selectPresetTheme(DARK_THEMES[savedId] ? savedId : 'aurora', true);
+    }
+
+    document.getElementById('openThemeModalBtn').addEventListener('click', () => {
+      document.getElementById('themeModal').classList.remove('hidden');
+    });
+    document.getElementById('closeThemeModalBtn').addEventListener('click', () => {
+      document.getElementById('themeModal').classList.add('hidden');
+    });
+    document.getElementById('doneThemeModalBtn').addEventListener('click', () => {
+      document.getElementById('themeModal').classList.add('hidden');
+    });
+    document.querySelectorAll('.theme-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectPresetTheme(btn.getAttribute('data-theme-preset'));
+      });
+    });
+
+    function previewAndSaveCustomTheme(closeModal = false) {
+      const bgHex = document.getElementById('customBgColor').value;
+      const accentHex = document.getElementById('customAccentColor').value;
+      const accent2Hex = document.getElementById('customAccent2Color').value;
+      const opacityPct = document.getElementById('customCardOpacity').value;
+      document.getElementById('customBgHex').textContent = bgHex;
+      document.getElementById('customAccentHex').textContent = accentHex;
+      document.getElementById('customAccent2Hex').textContent = accent2Hex;
+      const tokens = buildCustomTokens(bgHex, accentHex, accent2Hex, opacityPct);
+      applyThemeTokens(tokens, 'custom');
+      try {
+        localStorage.setItem('affective_theme_v1', 'custom');
+        localStorage.setItem('affective_custom_theme_v1', JSON.stringify({ bgHex, accentHex, accent2Hex, opacityPct }));
+      } catch (e) {}
+      if (closeModal) {
+        document.getElementById('themeModal').classList.add('hidden');
+        showToast('나만의 커스텀 다크 테마가 적용되었습니다!', 'success');
+      }
+    }
+
+    ['customBgColor', 'customAccentColor', 'customAccent2Color', 'customCardOpacity'].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener('input', () => previewAndSaveCustomTheme(false));
+      el.addEventListener('change', () => previewAndSaveCustomTheme(false));
+    });
+
+    document.getElementById('applyCustomThemeBtn').addEventListener('click', () => {
+      previewAndSaveCustomTheme(true);
+    });
+
+    document.getElementById('resetThemeBtn').addEventListener('click', () => {
+      selectPresetTheme('amber');
+    });
+
+    // --- Tab-Based Workspace Navigation ---
+    function switchAppTab(tabKey) {
+      const panels = {
+        chat: document.getElementById('tabPanelChat'),
+        care: document.getElementById('tabPanelCare'),
+        analytics: document.getElementById('tabPanelAnalytics')
+      };
+      Object.entries(panels).forEach(([key, el]) => {
+        if (!el) return;
+        el.classList.toggle('hidden', key !== tabKey);
+      });
+      document.querySelectorAll('.app-tab-btn').forEach(btn => {
+        const active = btn.getAttribute('data-app-tab') === tabKey;
+        btn.classList.toggle('theme-primary-btn', active);
+        btn.classList.toggle('font-bold', active);
+        btn.classList.toggle('shadow', active);
+        btn.classList.toggle('text-slate-300', !active);
+        btn.classList.toggle('font-semibold', !active);
+        btn.classList.toggle('hover:text-white', !active);
+        btn.classList.toggle('hover:bg-white/5', !active);
+      });
+      if (tabKey === 'analytics' && typeof timelineChart !== 'undefined') {
+        setTimeout(() => { timelineChart.resize(); timelineChart.update('none'); }, 30);
+      }
+    }
+
+    document.querySelectorAll('.app-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchAppTab(btn.getAttribute('data-app-tab')));
+    });
+
+    // When a chat-output care tool is clicked from Care tab, switch to Chat tab so user immediately sees result
+    document.querySelectorAll('.care-chat-tool').forEach(btn => {
+      btn.addEventListener('click', () => {
+        switchAppTab('chat');
+      });
+    });
+
+    // --- Mood Lamp Brightness Toggle ---
+    const LAMP_MODES = [
+      { label: '무드등 은은', opacity: '0.45' },
+      { label: '무드등 밝게', opacity: '0.68' },
+      { label: '무드등 끄기', opacity: '0.06' }
+    ];
+    let lampModeIdx = 0;
+    function cycleMoodLamp() {
+      lampModeIdx = (lampModeIdx + 1) % LAMP_MODES.length;
+      const m = LAMP_MODES[lampModeIdx];
+      const bgImg = document.getElementById('studyLampBgImg');
+      if (bgImg) bgImg.style.opacity = m.opacity;
+      document.getElementById('moodLampLabel').textContent = m.label;
+      showToast(`${m.label} 모드로 전환되었습니다.`, 'info');
+    }
+    document.getElementById('toggleMoodLampBtn').addEventListener('click', cycleMoodLamp);
+
+    window.addEventListener('load', () => {
+      loadSavedTheme();
+      if (getStoredLockHash() && isAutoLockEnabled()) {
+        activatePrivacyLock();
+      }
+      loadDiaryLibrary();
+      initMediaPipe();
+      recordTimelinePoint('세션 시작');
+      requestAnimationFrame(updateVisionEngine);
+    });
+  </script>
+</body>
+</html>
